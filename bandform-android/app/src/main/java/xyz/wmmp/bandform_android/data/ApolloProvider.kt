@@ -6,6 +6,7 @@ import com.apollographql.apollo.network.okHttpClient
 import com.apollographql.apollo.network.websocket.GraphQLWsProtocol
 import com.apollographql.apollo.network.websocket.WebSocketNetworkTransport
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 /**
  * Builds the single [ApolloClient] the app uses.
@@ -25,6 +26,10 @@ object ApolloProvider {
     fun create(config: ServerConfig, cookieJar: SessionCookieJar): ApolloClient {
         val okHttp = OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            // Fail fast when the server is unreachable (wrong LAN IP, backend down),
+            // so the initial `me` query doesn't hang the launch spinner forever.
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
             .build()
 
         val httpTransport = HttpNetworkTransport.Builder()

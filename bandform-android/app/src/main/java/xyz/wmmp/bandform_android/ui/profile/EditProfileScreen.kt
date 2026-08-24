@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.profile
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +43,7 @@ import xyz.wmmp.bandform_android.ui.Validation
 import xyz.wmmp.bandform_android.ui.appContainer
 import xyz.wmmp.bandform_android.ui.components.SectionHeader
 import xyz.wmmp.bandform_android.ui.components.StatusPicker
+import xyz.wmmp.bandform_android.ui.components.TagInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,8 +57,8 @@ fun EditProfileScreen(user: MeFields, session: SessionManager, onDone: () -> Uni
     var city by remember { mutableStateOf(user.city) }
     var country by remember { mutableStateOf(user.country) }
     var description by remember { mutableStateOf(user.description) }
-    var genres by remember { mutableStateOf(user.genres.mapNotNull { it?.genreFields?.name }.joinToString(", ")) }
-    var instruments by remember { mutableStateOf(user.instruments.mapNotNull { it?.instrumentFields?.name }.joinToString(", ")) }
+    var genres by remember { mutableStateOf(user.genres.mapNotNull { it?.genreFields?.name }) }
+    var instruments by remember { mutableStateOf(user.instruments.mapNotNull { it?.instrumentFields?.name }) }
     var status by remember { mutableStateOf(user.status) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -78,21 +85,21 @@ fun EditProfileScreen(user: MeFields, session: SessionManager, onDone: () -> Uni
             OutlinedTextField(city, { city = it.take(Validation.MAX_CITY) }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(country, { country = it.take(Validation.MAX_COUNTRY) }, label = { Text("Country") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it.take(Validation.MAX_USER_DESCRIPTION) }, label = { Text("About you") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(genres, { genres = it }, label = { Text("Genres (comma-separated)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(instruments, { instruments = it }, label = { Text("Instruments (comma-separated)") }, modifier = Modifier.fillMaxWidth())
+            TagInput("Genres", genres, { genres = it }, placeholder = "Type a genre, press Enter")
+            TagInput("Instruments", instruments, { instruments = it }, placeholder = "Type an instrument, press Enter")
 
             SectionHeader("Availability")
             StatusPicker(statusOptions, status, onSelect = { status = it })
 
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            Button(
+            BfButton(
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     if (email.isNotBlank() && !Validation.isValidEmail(email)) {
                         error = "Please enter a valid email address."
-                        return@Button
+                        return@BfButton
                     }
                     busy = true; error = null
                     scope.launch {
@@ -101,8 +108,8 @@ fun EditProfileScreen(user: MeFields, session: SessionManager, onDone: () -> Uni
                             name = name.trim(), email = email.trim(), age = age.toIntOrNull(),
                             city = city.trim(), country = country.trim(), description = description.trim(),
                             status = status,
-                            genres = genres.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-                            instruments = instruments.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+                            genres = genres,
+                            instruments = instruments,
                         )
                         when (r) {
                             is Outcome.Success -> { session.refresh(); onDone() }

@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.admin
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -64,7 +70,7 @@ fun AdminScreen(onOpenMonitoring: () -> Unit) {
             onDismissRequest = { vm.tempPassword = null },
             title = { Text("Temporary password") },
             text = { Text("Relay this to the user once — it won't be shown again:\n\n$pw") },
-            confirmButton = { TextButton(onClick = { vm.tempPassword = null }) { Text("Done") } },
+            confirmButton = { BfTextButton(onClick = { vm.tempPassword = null }) { Text("Done") } },
         )
     }
 }
@@ -82,10 +88,10 @@ private fun UserRow(user: AdminUsersQuery.User, vm: AdminViewModel) {
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (user.locked == true) {
-                    TextButton(onClick = { vm.unlock(user.id) }) { Text("Unlock") }
+                    BfTextButton(onClick = { vm.unlock(user.id) }) { Text("Unlock") }
                 }
-                TextButton(onClick = { vm.resetPassword(user.id) }) { Text("Reset password") }
-                TextButton(onClick = { vm.deleteUser(user.id) }) { Text("Delete") }
+                BfTextButton(onClick = { vm.resetPassword(user.id) }) { Text("Reset password") }
+                BfTextButton(onClick = { vm.deleteUser(user.id) }) { Text("Delete") }
             }
         }
     }

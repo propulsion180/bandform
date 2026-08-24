@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.auth
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +46,7 @@ import xyz.wmmp.bandform_android.ui.StatusOptions
 import xyz.wmmp.bandform_android.ui.Validation
 import xyz.wmmp.bandform_android.ui.appContainer
 import xyz.wmmp.bandform_android.ui.components.StatusPicker
+import xyz.wmmp.bandform_android.ui.components.TagInput
 import xyz.wmmp.bandform_android.ui.vmFactory
 
 private enum class AuthScreen { LOGIN, SIGNUP }
@@ -92,14 +99,14 @@ private fun LoginScreen(vm: AuthViewModel, onGoToSignup: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
             vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
+            BfButton(
                 onClick = { vm.login(name, password) },
                 enabled = !vm.busy && name.isNotBlank() && password.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp)) else Text("Log in")
             }
-            TextButton(onClick = onGoToSignup, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            BfTextButton(onClick = onGoToSignup, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Create an account")
             }
         }
@@ -129,8 +136,8 @@ private fun SignupScreen(vm: AuthViewModel, onBack: () -> Unit) {
     var city by rememberSaveable { mutableStateOf("") }
     var country by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var genres by rememberSaveable { mutableStateOf("") }
-    var instruments by rememberSaveable { mutableStateOf("") }
+    var genres by remember { mutableStateOf(listOf<String>()) }
+    var instruments by remember { mutableStateOf(listOf<String>()) }
     var status by rememberSaveable { mutableStateOf(UserStatus.NOBANDSEL) }
     var localError by remember { mutableStateOf<String?>(null) }
 
@@ -146,7 +153,7 @@ private fun SignupScreen(vm: AuthViewModel, onBack: () -> Unit) {
             else -> vm.signup(
                 name = name, email = email, password = password, age = ageInt,
                 city = city, country = country, description = description,
-                genres = splitTags(genres), instruments = splitTags(instruments), status = status,
+                genres = genres, instruments = instruments, status = status,
             )
         }
     }
@@ -167,20 +174,20 @@ private fun SignupScreen(vm: AuthViewModel, onBack: () -> Unit) {
             Field(city, { city = it.take(Validation.MAX_CITY) }, "City")
             Field(country, { country = it.take(Validation.MAX_COUNTRY) }, "Country")
             Field(description, { description = it.take(Validation.MAX_USER_DESCRIPTION) }, "About you (optional)", singleLine = false)
-            Field(genres, { genres = it }, "Genres (comma-separated)")
-            Field(instruments, { instruments = it }, "Instruments (comma-separated)")
+            TagInput("Genres", genres, { genres = it }, placeholder = "Type a genre, press Enter")
+            TagInput("Instruments", instruments, { instruments = it }, placeholder = "Type an instrument, press Enter")
 
             Text("When you're not in a band:", style = MaterialTheme.typography.titleSmall)
             StatusPicker(StatusOptions.notInBand, status, onSelect = { status = it })
 
             (localError ?: vm.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            Button(
+            BfButton(
                 onClick = { submit() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth(),
             ) {
                 if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp)) else Text("Sign up")
             }
-            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            BfTextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Back to sign in")
             }
         }
@@ -205,9 +212,6 @@ private fun Field(
     )
 }
 
-private fun splitTags(raw: String): List<String> =
-    raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServerUrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
@@ -225,7 +229,7 @@ private fun ServerUrlDialog(current: String, onDismiss: () -> Unit, onSave: (Str
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value) }, enabled = value.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { BfTextButton(onClick = { onSave(value) }, enabled = value.isNotBlank()) { Text("Save") } },
+        dismissButton = { BfTextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

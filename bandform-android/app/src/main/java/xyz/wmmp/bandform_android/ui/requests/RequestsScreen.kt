@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.requests
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,8 +63,8 @@ fun RequestsScreen(user: MeFields, onOpenBand: (String) -> Unit) {
                         items(invitations, key = { "inv-${it.id}" }) { req ->
                             RequestCard(req, onOpenBand) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { vm.accept(req.id) }) { Text("Accept") }
-                                    OutlinedButton(onClick = { vm.reject(req.id) }) { Text("Decline") }
+                                    BfButton(onClick = { vm.accept(req.id) }) { Text("Accept") }
+                                    BfOutlinedButton(onClick = { vm.reject(req.id) }) { Text("Decline") }
                                 }
                             }
                         }
@@ -70,7 +76,7 @@ fun RequestsScreen(user: MeFields, onOpenBand: (String) -> Unit) {
                         items(mine, key = { "mine-${it.id}" }) { req ->
                             RequestCard(req, onOpenBand) {
                                 if (req.status == RequestStatus.PENDING) {
-                                    TextButton(onClick = { vm.cancel(req.id) }) { Text("Cancel") }
+                                    BfTextButton(onClick = { vm.cancel(req.id) }) { Text("Cancel") }
                                 }
                             }
                         }

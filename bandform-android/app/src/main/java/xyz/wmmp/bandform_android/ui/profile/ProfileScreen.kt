@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.profile
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,10 +85,10 @@ fun ProfileScreen(user: MeFields, session: SessionManager, onEdit: () -> Unit) {
                 ChipRow(instruments)
             }
 
-            OutlinedButton(onClick = { showChangePw = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            BfOutlinedButton(onClick = { showChangePw = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text("Change password")
             }
-            Button(
+            BfButton(
                 onClick = { scope.launch { session.logout() } },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Log out") }
@@ -135,7 +141,7 @@ private fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirmed: () -> Unit)
             }
         },
         confirmButton = {
-            TextButton(
+            BfTextButton(
                 enabled = !busy && Validation.isStrongPassword(password),
                 onClick = {
                     busy = true; error = null
@@ -152,6 +158,6 @@ private fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirmed: () -> Unit)
                 },
             ) { Text("Change") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { BfTextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

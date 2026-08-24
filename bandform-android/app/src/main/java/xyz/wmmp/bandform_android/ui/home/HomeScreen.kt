@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.home
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +38,7 @@ fun HomeScreen(user: MeFields, onOpenBand: (String) -> Unit, onCreateBand: () ->
     Scaffold(
         topBar = { TopAppBar(title = { Text("Welcome, ${user.name}") }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BfExtendedFab(
                 onClick = onCreateBand,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New band") },

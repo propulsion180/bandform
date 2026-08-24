@@ -89,8 +89,13 @@ fun MainScaffold(user: MeFields, session: SessionManager, isAdmin: Boolean) {
             }
             composable(Routes.CREATE_BAND) {
                 CreateBandScreen(
+                    user = user,
                     onBack = { navController.popBackStack() },
-                    onCreated = { navController.popBackStack() },
+                    onCreated = { bandId ->
+                        navController.navigate(Routes.bandDetail(bandId)) {
+                            popUpTo(Routes.CREATE_BAND) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable(Routes.EDIT_PROFILE) {

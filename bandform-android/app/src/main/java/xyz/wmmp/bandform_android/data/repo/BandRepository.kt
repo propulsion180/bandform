@@ -1,6 +1,7 @@
 package xyz.wmmp.bandform_android.data.repo
 
 import com.apollographql.apollo.api.Optional
+import xyz.wmmp.bandform.CreateBandMemberMutation
 import xyz.wmmp.bandform.CreateBandMutation
 import xyz.wmmp.bandform.CreateBandPositionMutation
 import xyz.wmmp.bandform.GetBandQuery
@@ -93,4 +94,19 @@ class BandRepository(container: AppContainer) : Repo(container) {
     ): Outcome<Unit> =
         apollo.mutation(CreateBandPositionMutation(bandId, instrumentName, description))
             .execute().toOutcome { }
+
+    suspend fun createBandMember(
+        bandId: String,
+        userId: String,
+        instrumentNames: List<String>,
+        role: String?,
+    ): Outcome<Unit> =
+        apollo.mutation(
+            CreateBandMemberMutation(
+                bID = bandId,
+                uID = userId,
+                instrumentNames = Optional.presentIfNotNull(instrumentNames),
+                role = Optional.presentIfNotNull(role),
+            )
+        ).execute().toOutcome { }
 }

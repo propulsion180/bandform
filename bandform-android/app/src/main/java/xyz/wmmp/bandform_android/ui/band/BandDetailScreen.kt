@@ -1,5 +1,11 @@
 package xyz.wmmp.bandform_android.ui.band
 
+import xyz.wmmp.bandform_android.ui.components.BfButton
+import xyz.wmmp.bandform_android.ui.components.BfOutlinedButton
+import xyz.wmmp.bandform_android.ui.components.BfTextButton
+import xyz.wmmp.bandform_android.ui.components.BfFab
+import xyz.wmmp.bandform_android.ui.components.BfExtendedFab
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,7 +65,7 @@ fun BandDetailScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onOpenChat) {
+            BfFab(onClick = onOpenChat) {
                 Icon(Icons.Filled.Chat, contentDescription = "Band chat")
             }
         },
@@ -126,7 +132,7 @@ private fun BandDetailBody(band: BandDetailFields, vm: BandDetailViewModel, curr
                         Text(pos.instrument.instrumentFields.name ?: "Instrument", fontWeight = FontWeight.SemiBold)
                         pos.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         if (!alreadyMember) {
-                            Button(
+                            BfButton(
                                 onClick = { vm.requestToJoin(currentUserId, pos.id, null) },
                                 modifier = Modifier.padding(top = 8.dp),
                             ) { Text("Request to join") }
@@ -136,7 +142,7 @@ private fun BandDetailBody(band: BandDetailFields, vm: BandDetailViewModel, curr
             }
         }
 
-        OutlinedButton(onClick = { vm.load() }, modifier = Modifier.padding(top = 8.dp)) {
+        BfOutlinedButton(onClick = { vm.load() }, modifier = Modifier.padding(top = 8.dp)) {
             Text("Refresh")
         }
     }

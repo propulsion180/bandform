@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.roundToInt
 import xyz.wmmp.bandform.fragment.MeFields
 import xyz.wmmp.bandform_android.ui.appContainer
 import xyz.wmmp.bandform_android.ui.components.BandCard
@@ -56,15 +57,16 @@ fun DiscoverScreen(user: MeFields, onOpenBand: (String) -> Unit) {
                     FilterChip(vm.sameGenre, { vm.toggleSameGenre() }, label = { Text("My genres") })
                 }
                 Text(
-                    "Weighting: location ${100 - vm.locGenreWeight}% · genre ${vm.locGenreWeight}%",
+                    "Prioritise: genre weight ${5 - vm.locGenreWeight} · location weight ${5 + vm.locGenreWeight}",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Slider(
                     value = vm.locGenreWeight.toFloat(),
-                    onValueChange = { vm.updateWeight(it.toInt()) },
+                    onValueChange = { vm.updateWeight(it.roundToInt()) },
                     onValueChangeFinished = { vm.load() },
-                    valueRange = 0f..100f,
+                    valueRange = -5f..5f,
+                    steps = 9,
                 )
             }
 

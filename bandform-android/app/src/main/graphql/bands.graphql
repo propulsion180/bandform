@@ -105,3 +105,19 @@ mutation CreateBandPosition(
         ...BandPositionFields
     }
 }
+
+mutation CreateBandMember(
+    $bID: ID!
+    $uID: ID!
+    $instrumentNames: [String]
+    $role: String
+) {
+    createBandMember(
+        bID: $bID
+        uID: $uID
+        instrumentNames: $instrumentNames
+        role: $role
+    ) {
+        id
+    }
+}

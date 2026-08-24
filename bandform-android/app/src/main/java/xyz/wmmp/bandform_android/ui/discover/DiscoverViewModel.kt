@@ -15,7 +15,9 @@ class DiscoverViewModel(private val container: AppContainer) : ViewModel() {
     var withinCity by mutableStateOf(false); private set
     var withinCountry by mutableStateOf(true); private set
     var sameGenre by mutableStateOf(true); private set
-    var locGenreWeight by mutableStateOf(50); private set
+    // The backend requires locGenreWeight in [-5, 5]: locWeight = 5 + w,
+    // genreWeight = 5 - w (see RecommenderResolver.recommendBand). 0 = balanced.
+    var locGenreWeight by mutableStateOf(0); private set
 
     var state by mutableStateOf<UiState<List<BandCardFields>>>(UiState.Loading)
         private set
@@ -25,7 +27,7 @@ class DiscoverViewModel(private val container: AppContainer) : ViewModel() {
     fun toggleWithinCity() { withinCity = !withinCity; load() }
     fun toggleWithinCountry() { withinCountry = !withinCountry; load() }
     fun toggleSameGenre() { sameGenre = !sameGenre; load() }
-    fun updateWeight(v: Int) { locGenreWeight = v }
+    fun updateWeight(v: Int) { locGenreWeight = v.coerceIn(-5, 5) }
 
     fun load() {
         viewModelScope.launch {
