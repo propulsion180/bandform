@@ -38,7 +38,7 @@ fragment MeFields on User {
         id
         role
         joinedDate
-        band { id name city country }
+        band { id name city country owner { id } }
         instruments { ...InstrumentFields }
     }
 }

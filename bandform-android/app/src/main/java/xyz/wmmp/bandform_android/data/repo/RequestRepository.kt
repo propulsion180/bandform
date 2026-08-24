@@ -4,6 +4,7 @@ import com.apollographql.apollo.api.Optional
 import xyz.wmmp.bandform.AcceptRequestMutation
 import xyz.wmmp.bandform.BandJoinRequestsQuery
 import xyz.wmmp.bandform.CreateJoinRequestMutation
+import xyz.wmmp.bandform.DeleteBandMemberMutation
 import xyz.wmmp.bandform.DeleteJoinRequestMutation
 import xyz.wmmp.bandform.InviteToBandMutation
 import xyz.wmmp.bandform.RejectRequestMutation
@@ -66,4 +67,7 @@ class RequestRepository(container: AppContainer) : Repo(container) {
 
     suspend fun delete(id: String): Outcome<Unit> =
         apollo.mutation(DeleteJoinRequestMutation(Optional.present(id))).execute().toOutcome { }
+
+    suspend fun deleteBandMember(memberId: String): Outcome<Unit> =
+        apollo.mutation(DeleteBandMemberMutation(memberId)).execute().toOutcome { }
 }

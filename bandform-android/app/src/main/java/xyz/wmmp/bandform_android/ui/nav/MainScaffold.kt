@@ -2,8 +2,13 @@ package xyz.wmmp.bandform_android.ui.nav
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import xyz.wmmp.bandform_android.ui.appContainer
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -26,9 +31,23 @@ import xyz.wmmp.bandform_android.ui.requests.RequestsScreen
 @Composable
 fun MainScaffold(user: MeFields, session: SessionManager, isAdmin: Boolean) {
     val navController = rememberNavController()
+    val container = appContainer()
+    val snackbar = remember { SnackbarHostState() }
+
+    // Real-time notifications: surface each as a snackbar and refresh `me` so
+    // memberships/requests reflect the change (mirrors the web NotificationListener).
+    LaunchedEffect(user.id) {
+        runCatching {
+            container.notificationRepository.liveNotifications().collect { n ->
+                session.refresh()
+                snackbar.showSnackbar(n.message)
+            }
+        }
+    }
 
     Scaffold(
         bottomBar = { BottomBar(navController, isAdmin) },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         NavHost(
             navController = navController,

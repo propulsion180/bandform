@@ -57,3 +57,7 @@ mutation RejectRequest($id: ID!) {
 mutation DeleteJoinRequest($id: ID) {
     deleteJoinRequest(id: $id)
 }
+
+mutation DeleteBandMember($bmID: ID!) {
+    deleteBandMember(bmID: $bmID)
+}
