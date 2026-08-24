@@ -1,0 +1,112 @@
+fragment GenreFields on Genre {
+    id
+    name
+}
+
+fragment InstrumentFields on Instrument {
+    id
+    name
+}
+
+# Public-facing user card (recommendUser, member/owner references).
+fragment UserSummary on User {
+    id
+    name
+    city
+    country
+    role
+    status
+    genres { ...GenreFields }
+    instruments { ...InstrumentFields }
+}
+
+# The authenticated user. email/locked are only non-null for self (UserFieldResolver).
+fragment MeFields on User {
+    id
+    name
+    email
+    age
+    city
+    country
+    description
+    role
+    status
+    locked
+    genres { ...GenreFields }
+    instruments { ...InstrumentFields }
+    bandMemberships {
+        id
+        role
+        joinedDate
+        band { id name city country }
+        instruments { ...InstrumentFields }
+    }
+}
+
+fragment BandCardFields on Band {
+    id
+    name
+    description
+    city
+    country
+    genres { ...GenreFields }
+}
+
+fragment BandPositionFields on BandPosition {
+    id
+    description
+    filled
+    instrument { ...InstrumentFields }
+    filledBy { id name }
+}
+
+fragment BandMemberFields on BandMember {
+    id
+    role
+    joinedDate
+    user { id name }
+    instruments { ...InstrumentFields }
+}
+
+fragment BandDetailFields on Band {
+    id
+    name
+    description
+    city
+    country
+    owner { id name }
+    genres { ...GenreFields }
+    members { ...BandMemberFields }
+    openPositions { ...BandPositionFields }
+}
+
+fragment JoinRequestFields on JoinRequest {
+    id
+    message
+    status
+    invitedByBand
+    proposedRole
+    requestedDate
+    interestedInstruments { ...InstrumentFields }
+    user { id name }
+    band { id name }
+    position {
+        id
+        instrument { ...InstrumentFields }
+    }
+}
+
+fragment MessageFields on Message {
+    id
+    body
+    sentAt
+    sender { id name }
+    band { id }
+}
+
+fragment NotificationFields on Notification {
+    id
+    message
+    read
+    sender
+}

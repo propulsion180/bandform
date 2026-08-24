@@ -1,0 +1,48 @@
+query GetMe {
+    me {
+        ...MeFields
+    }
+}
+
+mutation Login($name: String!, $password: String!) {
+    login(name: $name, password: $password) {
+        user { id name role }
+    }
+}
+
+mutation Logout {
+    logout
+}
+
+mutation ChangePassword($newPassword: String!) {
+    changePassword(newPassword: $newPassword)
+}
+
+mutation CreateUser(
+    $name: String!
+    $email: String!
+    $plainPassword: String!
+    $age: Int!
+    $city: String!
+    $country: String!
+    $description: String!
+    $genres: [String!]!
+    $instruments: [String!]!
+    $status: UserStatus
+) {
+    createUser(
+        name: $name
+        email: $email
+        plainPassword: $plainPassword
+        age: $age
+        city: $city
+        country: $country
+        description: $description
+        genres: $genres
+        instruments: $instruments
+        status: $status
+    ) {
+        id
+        name
+    }
+}

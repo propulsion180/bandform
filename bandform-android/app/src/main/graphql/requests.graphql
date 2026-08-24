@@ -1,0 +1,59 @@
+query UserJoinRequests($uID: ID!) {
+    userJoinRequests(uID: $uID) {
+        ...JoinRequestFields
+    }
+}
+
+query BandJoinRequests($bID: ID!) {
+    bandJoinRequests(bID: $bID) {
+        ...JoinRequestFields
+    }
+}
+
+mutation CreateJoinRequest(
+    $uID: ID!
+    $bID: ID!
+    $bpId: ID!
+    $interestedInstruments: [String!]
+    $message: String
+) {
+    createJoinRequest(
+        uID: $uID
+        bID: $bID
+        bpId: $bpId
+        interestedInstruments: $interestedInstruments
+        message: $message
+    ) {
+        ...JoinRequestFields
+    }
+}
+
+mutation InviteToBand(
+    $bID: ID!
+    $bpId: ID!
+    $uID: ID!
+    $proposedRole: String!
+    $message: String
+) {
+    inviteToBand(
+        bID: $bID
+        bpId: $bpId
+        uID: $uID
+        proposedRole: $proposedRole
+        message: $message
+    ) {
+        ...JoinRequestFields
+    }
+}
+
+mutation AcceptRequest($id: ID!, $bandRole: String) {
+    accept(id: $id, bandRole: $bandRole)
+}
+
+mutation RejectRequest($id: ID!) {
+    reject(id: $id)
+}
+
+mutation DeleteJoinRequest($id: ID) {
+    deleteJoinRequest(id: $id)
+}

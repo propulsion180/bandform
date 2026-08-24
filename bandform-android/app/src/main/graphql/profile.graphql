@@ -1,0 +1,25 @@
+mutation UpdateUser(
+    $id: ID!
+    $name: String
+    $email: String
+    $age: Int
+    $city: String
+    $country: String
+    $description: String
+    $status: UserStatus
+    $genres: [String!]
+    $instruments: [String!]
+) {
+    updateUser(
+        id: $id
+        name: $name
+        email: $email
+        age: $age
+        city: $city
+        country: $country
+        description: $description
+        status: $status
+        genres: $genres
+        instruments: $instruments
+    )
+}

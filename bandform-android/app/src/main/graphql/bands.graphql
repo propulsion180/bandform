@@ -1,0 +1,107 @@
+query GetBands {
+    bands {
+        ...BandCardFields
+    }
+}
+
+query RecommendBands(
+    $withinCity: Boolean!
+    $withinCountry: Boolean!
+    $sameGenre: Boolean!
+    $locGenreWeight: Int!
+) {
+    recommendBand(
+        withinCity: $withinCity
+        withinCountry: $withinCountry
+        sameGenre: $sameGenre
+        locGenreWeight: $locGenreWeight
+    ) {
+        ...BandCardFields
+    }
+}
+
+query GetBand($id: ID!) {
+    band(id: $id) {
+        ...BandDetailFields
+    }
+}
+
+query RecommendUsers(
+    $bp: ID!
+    $withinCity: Boolean!
+    $withinCountry: Boolean!
+    $sameGenre: Boolean!
+    $singleInstrument: Boolean!
+    $locGenreWeight: Int!
+) {
+    recommendUser(
+        bp: $bp
+        withinCity: $withinCity
+        withinCountry: $withinCountry
+        sameGenre: $sameGenre
+        singleInstrument: $singleInstrument
+        locGenreWeight: $locGenreWeight
+    ) {
+        ...UserSummary
+    }
+}
+
+mutation CreateBand(
+    $name: String!
+    $description: String!
+    $city: String!
+    $country: String!
+    $genres: [String!]!
+) {
+    createBand(
+        name: $name
+        description: $description
+        city: $city
+        country: $country
+        genres: $genres
+    ) {
+        ...BandDetailFields
+    }
+}
+
+mutation RandomizedBandCreator(
+    $yourUID: ID!
+    $yourInstrument: String!
+    $yourRole: String
+    $name: String!
+    $instruments: [String!]!
+    $city: String!
+    $country: String!
+    $genres: [String!]!
+    $description: String!
+    $instrumentSearchDepth: Int!
+) {
+    randomizedBandCreator(
+        yourUID: $yourUID
+        yourInstrument: $yourInstrument
+        yourRole: $yourRole
+        name: $name
+        instruments: $instruments
+        city: $city
+        country: $country
+        genres: $genres
+        description: $description
+        instrumentSearchDepth: $instrumentSearchDepth
+    ) {
+        ...BandDetailFields
+    }
+}
+
+mutation CreateBandPosition(
+    $bandId: ID!
+    $instrumentName: String!
+    $description: String!
+) {
+    createBandPosition(
+        bandId: $bandId
+        instrumentName: $instrumentName
+        description: $description
+    ) {
+        ...BandPositionFields
+    }
+}

@@ -1,0 +1,9 @@
+mutation IssueWsTicket {
+    issueWsTicket
+}
+
+subscription Notifications($ticket: String!) {
+    notifications(ticket: $ticket) {
+        ...NotificationFields
+    }
+}

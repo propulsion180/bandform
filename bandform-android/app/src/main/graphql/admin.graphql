@@ -1,0 +1,36 @@
+query AdminUsers {
+    users {
+        id
+        name
+        email
+        role
+        city
+        country
+        locked
+    }
+}
+
+query AdminBands {
+    bands {
+        id
+        name
+        city
+        country
+    }
+}
+
+mutation UnlockUser($id: ID!) {
+    unlockUser(id: $id)
+}
+
+mutation AdminResetPassword($id: ID!) {
+    adminResetPassword(id: $id)
+}
+
+mutation DeleteUser($id: ID!) {
+    deleteUser(id: $id)
+}
+
+mutation DeleteBand($id: ID!) {
+    deleteBand(id: $id)
+}

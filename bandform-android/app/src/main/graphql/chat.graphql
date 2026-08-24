@@ -1,0 +1,17 @@
+query BandMessages($bandId: ID!, $limit: Int, $before: ID) {
+    bandMessages(bandId: $bandId, limit: $limit, before: $before) {
+        ...MessageFields
+    }
+}
+
+mutation SendMessage($bandId: ID!, $body: String!) {
+    sendMessage(bandId: $bandId, body: $body) {
+        ...MessageFields
+    }
+}
+
+subscription MessageAdded($bandId: ID!, $ticket: String!) {
+    messageAdded(bandId: $bandId, ticket: $ticket) {
+        ...MessageFields
+    }
+}

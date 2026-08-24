@@ -65,8 +65,31 @@ React 19 + TypeScript, bundled by esbuild, GraphQL types generated with graphql-
   (`Nora Normal` / `Alex Admin`, password `Password123`).
 
 ### `bandform-android` — mobile client (not deployed to the server)
-An Android GraphQL client of the backend, built to an APK and installed on a device.
+A native Android GraphQL client of the backend: Kotlin + Jetpack Compose (Material 3), Apollo
+Kotlin, `minSdk 24`. A bottom-nav app (Home · Discover · Requests · Profile, plus an Admin tab for
+ADMIN/OWNER) reaching feature parity with the web app — auth, band discovery/recommendations, band
+detail + join requests, band chat and notifications (over WebSocket subscriptions), profile editing,
+admin user management, and the monitoring dashboard.
 
-- **Dependencies:** JDK + Android SDK.
-- **Build:** `cd bandform-android && ./gradlew assembleDebug` (→ APK). Not required for the web
-  deployment.
+- **Session model:** the backend authenticates with an HttpOnly `session` cookie (no Bearer token),
+  so the app persists that cookie via an OkHttp cookie jar (`SessionCookieJar`) and replays it on
+  every request. `SameSite`/CORS are browser-only and don't affect the native client — **no backend
+  changes are needed.**
+- **Dependencies:** JDK 21 and the Android SDK (platform `android-36`, build-tools `36.0.0`,
+  `platform-tools` for `adb`). Point Gradle at the SDK with `bandform-android/local.properties`
+  (`sdk.dir=/path/to/android-sdk`) or `ANDROID_HOME`.
+- **Build:**
+  ```bash
+  cd bandform-android
+  JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDebug
+  # -> app/build/outputs/apk/debug/app-debug.apk
+  ```
+- **Run on a physical phone (no emulator needed):** enable Developer options → USB debugging on the
+  phone, connect it (`adb devices`), then `./gradlew installDebug` (or sideload `app-debug.apk`).
+  For a cable-free setup use Wi-Fi: `adb pair <phone-ip:port>` then `adb connect <phone-ip:port>`.
+- **Pointing at the backend:** the phone and the PC must be on the **same LAN**, with the backend
+  running on `:8080` (default binds all interfaces) and inbound `8080` allowed through the firewall.
+  The default backend origin is baked in as `BF_API_ORIGIN` in `app/build.gradle.kts`, but is
+  **overridable at runtime** from the ⚙ server-URL field on the login screen — set it to
+  `http://<your-pc-lan-ip>:8080`. Sign in with the seeded dev accounts (`Nora Normal` / `Alex
+  Admin`, password `Password123`). Not required for the web deployment.
