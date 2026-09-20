@@ -3,10 +3,10 @@ A  place for musicians looking to create, join, or fill a band
 
 ## Components
 
-The repo holds three components. The **server-side deployment is just the backend + web** (Postgres
-← backend on `:8080` ← reverse proxy, same origin → static web); the Android app and the web app are
-both clients of the backend's GraphQL API. Production specifics (Docker Postgres, reverse-proxy
-config, full env table) are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
+The repo holds several components. The **server-side deployment is just the backend + web** (Postgres
+← backend on `:8080` ← reverse proxy, same origin → static web); the Android app, the React Native
+app, and the web app are all clients of the backend's GraphQL API. Production specifics (Docker
+Postgres, reverse-proxy config, full env table) are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 
 
@@ -70,3 +70,19 @@ An Android GraphQL client of the backend, built to an APK and installed on a dev
 - **Dependencies:** JDK + Android SDK.
 - **Build:** `cd bandform-android && ./gradlew assembleDebug` (→ APK). Not required for the web
   deployment.
+
+### `bandform-mobile` — React Native client (Android + iOS, not deployed to the server)
+A cross-platform Expo (SDK 57) + Expo Router client of the backend's GraphQL API, sharing the web
+app's operations and feature set. Developed and tested on Android on Linux via **Expo Go** (no
+Android SDK needed); iOS builds are produced in the cloud by **EAS Build** (no Mac needed).
+
+- **Dependencies:** Node 20/22 LTS (Expo does not support Node 26); Expo Go on the device for dev;
+  an EAS/Apple Developer account only for distributable/iOS builds.
+- **Run (dev):**
+  ```bash
+  cd bandform-mobile
+  npm install && npm run codegen
+  npm start            # open in Expo Go; over USB: adb reverse tcp:8081 tcp:8081 && adb reverse tcp:8080 tcp:8080
+  ```
+- See [`bandform-mobile/README.md`](bandform-mobile/README.md) for the backend-origin setting, the
+  EAS iOS build, and project layout.
