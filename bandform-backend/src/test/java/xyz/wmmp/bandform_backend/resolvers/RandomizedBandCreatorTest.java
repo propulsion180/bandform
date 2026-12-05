@@ -10,6 +10,7 @@ import xyz.wmmp.bandform_backend.data.Instrument;
 import xyz.wmmp.bandform_backend.data.User;
 import xyz.wmmp.bandform_backend.services.*;
 import xyz.wmmp.bandform_backend.services.RankingService.ScoredUser;
+import xyz.wmmp.bandform_backend.services.RankingService.SearchArea;
 
 import java.util.List;
 import java.util.Set;
@@ -128,7 +129,7 @@ class RandomizedBandCreatorTest {
     @Test
     void rejectsVersatilityWeightOutsideRangeBeforeCreatingAnything() {
         assertThatThrownBy(() -> creator.randomizedBandCreator(1L, "Guitar", "Lead", "Name", List.of("Bass"),
-                "Auckland", "New Zealand", List.of("Rock"), "desc", 11))
+                "Auckland", "Auckland", "New Zealand", List.of("Rock"), "desc", 11, SearchArea.ANYWHERE))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(bandService);
     }
@@ -137,29 +138,35 @@ class RandomizedBandCreatorTest {
 
     private void stubBandAndInstruments() {
         when(userService.getUserById(1L)).thenReturn(owner);
-        when(bandService.createBand(anyString(), anyString(), anyString(), anyString(), anyList(), eq(owner))).thenReturn(band);
+        when(bandService.createBand(anyString(), anyString(), anyString(), any(), anyString(), anyList(), eq(owner))).thenReturn(band);
         when(instrumentService.getInstrumentsByNameAndAddIfNecessary(List.of("Guitar"))).thenReturn(List.of(guitar));
         when(instrumentService.getInstrumentsByNameAndAddIfNecessary(List.of("Guitar", "Bass", "Drums")))
                 .thenReturn(List.of(guitar, bass, drums));
     }
 
-    private void stubArea(boolean withinCity, boolean withinCountry, List<ScoredUser> result) {
-        when(rankingService.rankCandidates(eq(band), anyCollection(), eq(withinCity), eq(withinCountry),
+    private void stubArea(SearchArea area, List<ScoredUser> result) {
+        when(rankingService.rankCandidates(eq(band), anyCollection(), eq(area),
                 anyBoolean(), anyBoolean(), anyInt(), anyInt(), any())).thenReturn(result);
     }
 
     private Band create() {
+        return create(SearchArea.ANYWHERE);
+    }
+
+    private Band create(SearchArea widest) {
         return creator.randomizedBandCreator(1L, "Guitar", "Lead", "Name", List.of("Guitar", "Bass", "Drums"),
-                "Auckland", "New Zealand", List.of("Rock"), "desc", 0);
+                "Auckland", "Auckland", "New Zealand", List.of("Rock"), "desc", 0, widest);
     }
 
     @Test
-    void widensFromCityToCountryToAnywhereAndLeavesUnfilledPositionsOpen() {
+    void widensFromCityToRegionToCountryToAnywhereAndLeavesUnfilledPositionsOpen() {
+        band.setRegion("Auckland");
         stubBandAndInstruments();
         User localBassist = user(2L, bass);
-        stubArea(true, true, List.of(scored(localBassist, 80)));
-        stubArea(false, true, List.of(scored(localBassist, 50)));   // already taken, must not be reused
-        stubArea(false, false, List.of());
+        stubArea(SearchArea.CITY, List.of(scored(localBassist, 80)));
+        stubArea(SearchArea.REGION, List.of(scored(localBassist, 60)));    // already taken, must not be reused
+        stubArea(SearchArea.COUNTRY, List.of(scored(localBassist, 50)));
+        stubArea(SearchArea.ANYWHERE, List.of());
 
         create();
 
@@ -177,11 +184,11 @@ class RandomizedBandCreatorTest {
         stubBandAndInstruments();
         User bassist = user(2L, bass);
         User drummer = user(3L, drums);
-        stubArea(true, true, List.of(scored(bassist, 80), scored(drummer, 70)));
+        stubArea(SearchArea.CITY, List.of(scored(bassist, 80), scored(drummer, 70)));
 
         create();
 
-        verify(rankingService, never()).rankCandidates(any(), anyCollection(), eq(false), anyBoolean(),
+        verify(rankingService, never()).rankCandidates(any(), anyCollection(), eq(SearchArea.COUNTRY),
                 anyBoolean(), anyBoolean(), anyInt(), anyInt(), any());
         verify(bandMemberService).createBandMember(band, drummer, List.of(drums), "Drums");
         verify(bandPositionService, never()).createBandPosition(any(Band.class), any(Instrument.class), anyString());
@@ -190,13 +197,54 @@ class RandomizedBandCreatorTest {
     @Test
     void ranksOnlyOptedInStatuses() {
         stubBandAndInstruments();
-        stubArea(true, true, List.of());
-        stubArea(false, true, List.of());
-        stubArea(false, false, List.of());
+        stubArea(SearchArea.CITY, List.of());
+        stubArea(SearchArea.COUNTRY, List.of());
+        stubArea(SearchArea.ANYWHERE, List.of());
 
         create();
 
-        verify(rankingService).rankCandidates(eq(band), anyCollection(), eq(true), eq(true),
+        verify(rankingService).rankCandidates(eq(band), anyCollection(), eq(SearchArea.CITY),
                 eq(true), eq(true), anyInt(), anyInt(), eq(RandomizedBandCreator.MATCHABLE_STATUSES));
+    }
+
+    @Test
+    void stopsWideningAtTheChosenSearchArea() {
+        stubBandAndInstruments();
+        stubArea(SearchArea.CITY, List.of());
+
+        create(SearchArea.CITY);
+
+        verify(rankingService, never()).rankCandidates(any(), anyCollection(), eq(SearchArea.COUNTRY),
+                anyBoolean(), anyBoolean(), anyInt(), anyInt(), any());
+        verify(bandPositionService).createBandPosition(band, bass, "");
+        verify(bandPositionService).createBandPosition(band, drums, "");
+    }
+
+    @Test
+    void searchOrderSkipsRegionWhenTheBandHasNone() {
+        assertThat(RandomizedBandCreator.searchOrder(SearchArea.ANYWHERE, null))
+                .containsExactly(SearchArea.CITY, SearchArea.COUNTRY, SearchArea.ANYWHERE);
+        assertThat(RandomizedBandCreator.searchOrder(SearchArea.COUNTRY, "Auckland"))
+                .containsExactly(SearchArea.CITY, SearchArea.REGION, SearchArea.COUNTRY);
+    }
+
+    @Test
+    void fillsTwoSlotsOfTheSameInstrumentWithDifferentPeople() {
+        when(userService.getUserById(1L)).thenReturn(owner);
+        when(bandService.createBand(anyString(), anyString(), anyString(), any(), anyString(), anyList(), eq(owner))).thenReturn(band);
+        when(instrumentService.getInstrumentsByNameAndAddIfNecessary(List.of("Guitar"))).thenReturn(List.of(guitar));
+        when(instrumentService.getInstrumentsByNameAndAddIfNecessary(List.of("Guitar", "Guitar", "Guitar")))
+                .thenReturn(List.of(guitar, guitar, guitar));
+        User first = user(2L, guitar);
+        User second = user(3L, guitar);
+        stubArea(SearchArea.CITY, List.of(scored(first, 90), scored(second, 80)));
+
+        creator.randomizedBandCreator(1L, "Guitar", "Lead", "Name", List.of("Guitar", "Guitar", "Guitar"),
+                "Auckland", null, "New Zealand", List.of(), "desc", 0, SearchArea.CITY);
+
+        // The creator fills one guitar slot; the other two go to two different people.
+        verify(bandMemberService).createBandMember(band, first, List.of(guitar), "Guitar");
+        verify(bandMemberService).createBandMember(band, second, List.of(guitar), "Guitar");
+        verify(bandPositionService, never()).createBandPosition(any(Band.class), any(Instrument.class), anyString());
     }
 }

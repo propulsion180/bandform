@@ -5,22 +5,27 @@ interface TagInputProps {
   values: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
+  /** Small text between the label and the input. */
+  note?: string;
+  /** Small text under the input. */
   hint?: string;
+  /** Allow the same tag more than once (e.g. a band needing two guitarists). */
+  allowDuplicates?: boolean;
 }
 
-export default function TagInput({ label, values, onChange, placeholder, hint }: TagInputProps) {
+export default function TagInput({ label, values, onChange, placeholder, note, hint, allowDuplicates = false }: TagInputProps) {
   const [draft, setDraft] = useState("");
 
   const addTag = () => {
     const tag = draft.trim();
-    if (tag && !values.includes(tag)) {
+    if (tag && (allowDuplicates || !values.includes(tag))) {
       onChange([...values, tag]);
     }
     setDraft("");
   };
 
-  const removeTag = (tag: string) => {
-    onChange(values.filter((v) => v !== tag));
+  const removeAt = (index: number) => {
+    onChange(values.filter((_, i) => i !== index));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -28,18 +33,19 @@ export default function TagInput({ label, values, onChange, placeholder, hint }:
       e.preventDefault();
       addTag();
     } else if (e.key === "Backspace" && draft === "" && values.length > 0) {
-      removeTag(values[values.length - 1]);
+      removeAt(values.length - 1);
     }
   };
 
   return (
     <div>
       <label>{label}</label>
+      {note && <p className="field-note">{note}</p>}
       <div className="chip-row">
-        {values.map((tag) => (
-          <span key={tag} className="chip">
+        {values.map((tag, index) => (
+          <span key={`${tag}-${index}`} className="chip">
             {tag}{" "}
-            <a onClick={() => removeTag(tag)} style={{ cursor: "pointer" }}>
+            <a onClick={() => removeAt(index)} style={{ cursor: "pointer" }} aria-label={`Remove ${tag}`}>
               ×
             </a>
           </span>

@@ -6,7 +6,16 @@ import { useAuth } from "../auth/AuthContext";
 import { friendlyError } from "../graphql/errors";
 import TagInput from "../components/TagInput";
 import { FIELD_MAX } from "../constants/validation";
+import type { SearchArea } from "../gql/graphql";
 import { useOpenBandWindow, useWindowManager } from "../windows/WindowManagerContext";
+
+/** Search-distance slider stops, narrowest first; the backend widens through each up to the chosen one. */
+export const SEARCH_STEPS: { area: SearchArea; label: string }[] = [
+  { area: "CITY", label: "Same city" },
+  { area: "REGION", label: "Same region" },
+  { area: "COUNTRY", label: "Same country" },
+  { area: "ANYWHERE", label: "No limit" },
+];
 
 /** "2 musicians added plus you, 1 position still open." */
 export function describeResult(members: number, open: number): string {
@@ -34,12 +43,14 @@ export default function BandCreator() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [city, setCity] = useState(user?.city ?? "");
+  const [region, setRegion] = useState(user?.region ?? "");
   const [country, setCountry] = useState(user?.country ?? "");
   const [genres, setGenres] = useState<string[]>([]);
   const [instruments, setInstruments] = useState<string[]>([]);
   const [yourInstrument, setYourInstrument] = useState("");
   const [yourRole, setYourRole] = useState("");
   const [versatilityWeight, setVersatilityWeight] = useState(0);
+  const [searchStep, setSearchStep] = useState(SEARCH_STEPS.length - 1);
   const [result, setResult] = useState<{ id: string; members: number; open: number } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -53,7 +64,7 @@ export default function BandCreator() {
     e.preventDefault();
     setFormError(null);
     try {
-      const response = await createBand({ variables: { name, description, city, country, genres } });
+      const response = await createBand({ variables: { name, description, city, region, country, genres } });
       const bandId = response.data?.createBand.id;
       if (bandId) {
         await createBandMember({
@@ -84,10 +95,12 @@ export default function BandCreator() {
           name,
           instruments,
           city,
+          region,
           country,
           genres,
           description,
           versatilityWeight,
+          maxSearchArea: SEARCH_STEPS[searchStep].area,
         },
       });
       if (response.data?.randomizedBandCreator) {
@@ -179,6 +192,15 @@ export default function BandCreator() {
           />
         </div>
         <div>
+          <label>Region, state or county (optional)</label>
+          <input
+            className="form-input"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            maxLength={FIELD_MAX.region}
+          />
+        </div>
+        <div>
           <label>Country</label>
           <input
             className="form-input"
@@ -188,7 +210,13 @@ export default function BandCreator() {
             required
           />
         </div>
-        <TagInput label="Genres" values={genres} onChange={setGenres} placeholder="Type a genre, press Enter" />
+        <TagInput
+          label="Genres"
+          values={genres}
+          onChange={setGenres}
+          placeholder="Type a genre, press Enter"
+          note="Leave empty, or type “any”, to welcome every genre."
+        />
 
         <div>
           <label>Instrument you'll play</label>
@@ -223,8 +251,25 @@ export default function BandCreator() {
               values={instruments}
               onChange={setInstruments}
               placeholder="Type an instrument, press Enter"
-              hint="Every instrument the finished band should have. If yours is on the list, you fill that slot."
+              hint="Every instrument the finished band should have. Add one twice to find two players. If yours is on the list, you fill that slot."
+              allowDuplicates
             />
+            <div>
+              <label>How far to look: {SEARCH_STEPS[searchStep].label}</label>
+              <input
+                className="form-input"
+                type="range"
+                min={0}
+                max={SEARCH_STEPS.length - 1}
+                step={1}
+                value={searchStep}
+                onChange={(e) => setSearchStep(parseInt(e.target.value, 10))}
+                aria-valuetext={SEARCH_STEPS[searchStep].label}
+              />
+              <p className="field-hint">
+                We look in your city first, then widen step by step up to this limit.
+              </p>
+            </div>
             <div>
               <label>Prefer versatile musicians ({versatilityWeight} of 10)</label>
               <input

@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { useApolloClient, useQuery } from "@apollo/client/react";
 import { GET_BANDS, GET_RECOMMENDED_BANDS } from "../graphql/queries";
 import { useOpenBandWindow } from "../windows/WindowManagerContext";
+import { formatLocation } from "../constants/location";
+import GenreChips from "../components/GenreChips";
 
 const PAGE_SIZE = 12;
 
@@ -89,10 +91,10 @@ export default function Discover() {
           >
             <strong>{band.name}</strong>
             <p>
-              {band.city}, {band.country}
+              {formatLocation(band)}
             </p>
             <div className="chip-row">
-              {band.genres.map((g) => g && <span key={g.name} className="chip">{g.name}</span>)}
+              <GenreChips genres={band.genres} />
             </div>
             <span className="badge badge-accent">
               {band.openPositions.filter((p) => p && !p.filled).length} open position

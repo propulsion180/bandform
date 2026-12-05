@@ -68,6 +68,20 @@ public class User {
         @Size(max = 100)
         private String country;
 
+        // Address. Only city, region and country are used for matching today;
+        // the street line and postcode are collected so matching can later move
+        // to precise distances. Street and postcode are private (UserFieldResolver).
+        @Size(max = 100)
+        private String region;
+
+        @Size(max = 200)
+        @Column(length = 200)
+        private String addressLine;
+
+        @Size(max = 20)
+        @Column(length = 20)
+        private String postcode;
+
         @Size(max = 500)
         @Column(length = 500)
         private String description;

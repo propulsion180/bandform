@@ -41,11 +41,12 @@ public class BandResolver {
             @Argument String name,
             @Argument String description,
             @Argument String city,
+            @Argument String region,
             @Argument String country,
             @Argument List<String> genres
     ){
         User owner = userService.getUserById(bandAuthorizationService.currentUserId());
-        return bandService.createBand(name, description, city, country, genres, owner);
+        return bandService.createBand(name, description, city, region, country, genres, owner);
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -55,11 +56,12 @@ public class BandResolver {
             @Argument String name,
             @Argument String description,
             @Argument String city,
+            @Argument String region,
             @Argument String country,
             @Argument List<String> genres
     ){
         bandAuthorizationService.requireBandManager(bandService.getBandById(id));
-        return bandService.updateBand(id, name, description, city, country, genres, null, null, null);
+        return bandService.updateBandDetails(id, name, description, city, region, country, genres);
     }
 
     @PreAuthorize("isAuthenticated()")

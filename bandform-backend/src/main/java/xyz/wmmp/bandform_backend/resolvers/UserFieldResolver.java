@@ -27,6 +27,29 @@ public class UserFieldResolver {
         this.bandAuthorizationService = bandAuthorizationService;
     }
 
+    // Street line and postcode are private, like email: only the user themselves
+    // or a global admin sees them. City, region and country stay public.
+    @SchemaMapping(typeName = "User", field = "addressLine")
+    public String addressLine(Object source) {
+        return selfOrAdminOnly(source, source instanceof UserProfile up ? up.addressLine()
+                : source instanceof User u ? u.getAddressLine() : null);
+    }
+
+    @SchemaMapping(typeName = "User", field = "postcode")
+    public String postcode(Object source) {
+        return selfOrAdminOnly(source, source instanceof UserProfile up ? up.postcode()
+                : source instanceof User u ? u.getPostcode() : null);
+    }
+
+    private <T> T selfOrAdminOnly(Object source, T value) {
+        Long targetId = source instanceof UserProfile up ? up.id() : source instanceof User u ? u.getId() : null;
+        Long currentId = bandAuthorizationService.currentUserIdOrNull();
+        if (targetId == null || currentId == null) {
+            return null;
+        }
+        return currentId.equals(targetId) || bandAuthorizationService.isGlobalAdmin(currentId) ? value : null;
+    }
+
     @SchemaMapping(typeName = "User", field = "email")
     public String email(Object source) {
         Long targetId;

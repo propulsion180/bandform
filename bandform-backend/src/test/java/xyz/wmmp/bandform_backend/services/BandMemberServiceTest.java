@@ -16,7 +16,6 @@ import xyz.wmmp.bandform_backend.repositories.UserRepository;
 
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,10 +28,11 @@ class BandMemberServiceTest {
     @Mock private BandRepository bandRepository;
     @Mock private InstrumentService instrumentService;
     @Mock private BandService bandService;
+    @Mock private MatchingPool matchingPool;
     @InjectMocks private BandMemberService bandMemberService;
 
     @Test
-    void joiningABandTakesTheUserOutOfTheMatchingPool() {
+    void joiningABandGoesThroughTheMatchingPool() {
         Band band = new Band();
         band.setId(7L);
         User user = new User();
@@ -42,7 +42,24 @@ class BandMemberServiceTest {
 
         bandMemberService.createBandMember(band, user, List.of(new Instrument(1L, "Bass")), "Bassist");
 
-        assertThat(user.getStatus()).isEqualTo(UserStatus.BAND);
-        verify(userRepository).save(user);
+        verify(matchingPool).markJoined(user);
+    }
+
+    @Test
+    void leavingABandOffersTheUserBackToTheMatchingPool() {
+        Band band = new Band();
+        band.setId(7L);
+        User user = new User();
+        user.setId(2L);
+        BandMember bm = new BandMember();
+        bm.setId(11L);
+        bm.setBand(band);
+        bm.setUser(user);
+        when(bandMemberRepository.findById(11L)).thenReturn(java.util.Optional.of(bm));
+
+        bandMemberService.removeMember(11L);
+
+        verify(bandMemberRepository).deleteById(11L);
+        verify(matchingPool).returnIfBandless(user);
     }
 }

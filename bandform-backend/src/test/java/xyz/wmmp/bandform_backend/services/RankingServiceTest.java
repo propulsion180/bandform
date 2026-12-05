@@ -135,7 +135,7 @@ class RankingServiceTest {
         when(userRepository.findAll(any(Specification.class))).thenReturn(List.of(bassist, guitarist));
 
         List<RankingService.ScoredUser> ranked =
-                rankingService.rankCandidates(band, List.of(guitar), false, false, false, true, 1, 1, null);
+                rankingService.rankCandidates(band, List.of(guitar), RankingService.SearchArea.ANYWHERE, false, true, 1, 1, null);
 
         assertThat(ranked).extracting(RankingService.ScoredUser::user).containsExactly(guitarist, bassist);
         assertThat(ranked.get(0).score()).isCloseTo(80.0, within(1e-9));
@@ -151,5 +151,47 @@ class RankingServiceTest {
         Map<User, Double> ranked = rankingService.rankedUsers(band, false, false, false, true, 1, 1);
 
         assertThat(ranked.get(u)).isCloseTo(0.0, within(1e-9));
+    }
+
+    @Test
+    void sameRegionScoresBetweenSameCountryAndSameCity() {
+        Band band = bandInAuckland(List.of(rock), guitar);
+        band.setRegion("Auckland");
+        User northShore = user("North Shore", "New Zealand", List.of(rock), List.of(guitar));
+        northShore.setRegion("auckland");   // case-insensitive
+        User wellington = user("Wellington", "New Zealand", List.of(rock), List.of(guitar));
+        wellington.setRegion("Wellington");
+        when(userRepository.findAll(any(Specification.class))).thenReturn(List.of(wellington, northShore));
+
+        Map<User, Double> ranked = rankingService.rankedUsers(band, false, false, false, true, 1, 1);
+
+        // country 15 + region 10 + genre 25 + instrument 25 = 75 vs 15 + 25 + 25 = 65
+        assertThat(ranked.get(northShore)).isCloseTo(75.0, within(1e-9));
+        assertThat(ranked.get(wellington)).isCloseTo(65.0, within(1e-9));
+        assertThat(ranked.keySet()).containsExactly(northShore, wellington);
+    }
+
+    @Test
+    void cityAndCountryMatchIgnoringCaseAndSpaces() {
+        Band band = bandInAuckland(List.of(rock), guitar);
+        User u = user(" auckland ", "NEW ZEALAND", List.of(rock), List.of(guitar));
+        when(userRepository.findAll(any(Specification.class))).thenReturn(List.of(u));
+
+        Map<User, Double> ranked = rankingService.rankedUsers(band, false, false, false, true, 1, 1);
+
+        assertThat(ranked.get(u)).isCloseTo(80.0, within(1e-9));
+    }
+
+    @Test
+    void bandWithNoGenresAcceptsEveryGenre() {
+        Band band = bandInAuckland(List.of(), guitar);
+        User jazz = user("Auckland", "New Zealand", List.of(new Genre(9L, "Jazz")), List.of(guitar));
+        when(userRepository.findAll(any(Specification.class))).thenReturn(List.of(jazz));
+
+        // sameGenre=true would normally require a shared genre; with no band genres it can't exclude anyone.
+        List<RankingService.ScoredUser> ranked =
+                rankingService.rankCandidates(band, List.of(guitar), RankingService.SearchArea.ANYWHERE, true, true, 1, 1, null);
+
+        assertThat(ranked).extracting(RankingService.ScoredUser::user).containsExactly(jazz);
     }
 }

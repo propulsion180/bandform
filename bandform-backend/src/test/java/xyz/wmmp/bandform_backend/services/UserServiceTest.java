@@ -64,7 +64,7 @@ class UserServiceTest {
     }
 
     private UserProfile createValid(Integer age, UserStatus status) {
-        return userService.createUser("Jo", EMAIL, STRONG, age, "Auckland", "New Zealand",
+        return userService.createUser("Jo", EMAIL, STRONG, age, "Auckland", null, "New Zealand", null, null,
                 "desc", List.of("Rock"), List.of("Guitar"), status);
     }
 
@@ -102,7 +102,7 @@ class UserServiceTest {
         when(userRepository.findByName("Jo")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.createUser("Jo", "not-an-email", STRONG, 25,
-                "Auckland", "New Zealand", "desc", List.of(), List.of(), null))
+                "Auckland", null, "New Zealand", null, null, "desc", List.of(), List.of(), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid Email Address");
     }
@@ -112,7 +112,7 @@ class UserServiceTest {
         when(userRepository.findByName("Jo")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.createUser("Jo", EMAIL, "weak", 25,
-                "Auckland", "New Zealand", "desc", List.of(), List.of(), null))
+                "Auckland", null, "New Zealand", null, null, "desc", List.of(), List.of(), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(PasswordPolicy.DESCRIPTION);
     }
@@ -156,7 +156,7 @@ class UserServiceTest {
         normalUpdater.setRole(UserType.NORMAL);
         when(userRepository.findById(2L)).thenReturn(Optional.of(normalUpdater));
 
-        assertThatThrownBy(() -> userService.updateUser(1L, "New", null, null, null, null, null,
+        assertThatThrownBy(() -> userService.updateUser(1L, "New", null, null, null, null, null, null, null, null,
                 null, null, null, null, null))
                 .isInstanceOf(AccessDeniedException.class);
     }
@@ -167,7 +167,7 @@ class UserServiceTest {
         User self = new User();                 // no band memberships
         lenient().when(userRepository.findById(1L)).thenReturn(Optional.of(self));
 
-        assertThatThrownBy(() -> userService.updateUser(1L, null, null, null, null, null, null,
+        assertThatThrownBy(() -> userService.updateUser(1L, null, null, null, null, null, null, null, null, null,
                 UserStatus.BAND, null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not in a band");

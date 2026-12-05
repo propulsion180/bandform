@@ -25,6 +25,7 @@ import xyz.wmmp.bandform_backend.services.JoinRequestService;
 import xyz.wmmp.bandform_backend.services.UserService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -96,9 +97,13 @@ public class DevDataSeeder implements CommandLineRunner {
         createPoolUser("Ella Simmons", "Sydney", "Australia", List.of("Pop"), List.of("Vocals"), UserStatus.NOBANDSEL);
         createPoolUser("Noah Kim", "Melbourne", "Australia", List.of("Electronic"), List.of("Synth"), UserStatus.NOBANDRAND);
         createPoolUser("Grace Taylor", "Sydney", "Australia", List.of("Classical"), List.of("Violin"), UserStatus.NOBANDSEL);
+        // Same region as Auckland bands but a different city, to exercise the region search step.
+        createPoolUser("Kai Turner", "North Shore", "New Zealand", List.of("Rock"), List.of("Drums"), UserStatus.NOBANDRAND);
+        // Plays several instruments, to exercise the versatility preference.
+        createPoolUser("Zoe Martin", "Hamilton", "New Zealand", List.of("Rock", "Pop"), List.of("Keyboard", "Vocals", "Guitar"), UserStatus.NOBANDRAND);
 
         Band ownersBand = bandService.createBand("The Owners Band",
-                "Original rock/indie, weekly rehearsals in Auckland.", "Auckland", "New Zealand",
+                "Original rock/indie, weekly rehearsals in Auckland.", "Auckland", regionOf("Auckland"), "New Zealand",
                 List.of("Rock", "Indie"), owner);
         bandMemberService.createBandMember(ownersBand.getId(), owner.getId(), List.of("Guitar"), "Guitarist");
         bandMemberService.createBandMember(ownersBand.getId(), normal.getId(), List.of("Drums"), "Drummer");
@@ -107,8 +112,8 @@ public class DevDataSeeder implements CommandLineRunner {
         runAs(seeker, () -> joinRequestService.createJoinRequest(seeker.getId(), ownersBand.getId(), ownersBassPosition.getId(),
                 List.of("Bass"), "Hey! I'd love to jam with you all, I've been playing bass for 6 years."));
 
-        Band midnightStatic = bandService.createBand("Midnight Static", "Synth-driven electropop.",
-                "Wellington", "New Zealand", List.of("Electronic", "Pop"), pool1);
+        Band midnightStatic = bandService.createBand("Midnight Static",
+                "Synth-driven electropop.", "Wellington", regionOf("Wellington"), "New Zealand", List.of("Electronic", "Pop"), pool1);
         bandMemberService.createBandMember(midnightStatic.getId(), pool1.getId(), List.of("Synth"), "Founder");
         BandPosition midnightVocalsPosition = bandPositionService.createBandPosition(midnightStatic.getId(),
                 "Vocals", "Need a lead vocalist for our next EP.");
@@ -116,8 +121,8 @@ public class DevDataSeeder implements CommandLineRunner {
                 midnightVocalsPosition.getId(), List.of("Vocals"), "I've got a demo reel if you want to hear it."));
         runAs(pool1, () -> joinRequestService.accept(midnightRequest.getId(), "Vocalist"));
 
-        Band rustAndBone = bandService.createBand("Rust & Bone", "Heavy, riff-driven metal.",
-                "Christchurch", "New Zealand", List.of("Metal", "Rock"), pool3);
+        Band rustAndBone = bandService.createBand("Rust & Bone",
+                "Heavy, riff-driven metal.", "Christchurch", regionOf("Christchurch"), "New Zealand", List.of("Metal", "Rock"), pool3);
         bandMemberService.createBandMember(rustAndBone.getId(), pool3.getId(), List.of("Guitar"), "Guitarist");
         bandMemberService.createBandMember(rustAndBone.getId(), pool4.getId(), List.of("Bass"), "Bassist");
         BandPosition rustDrumsPosition = bandPositionService.createBandPosition(rustAndBone.getId(), "Drums",
@@ -129,8 +134,8 @@ public class DevDataSeeder implements CommandLineRunner {
                 rustDrumsPosition.getId(), List.of("Drums"), "I play in a similar style, check out my old band."));
         runAs(pool3, () -> joinRequestService.reject(rustRequest.getId()));
 
-        Band harbourJazz = bandService.createBand("Harbour Jazz Collective", "Laid-back jazz and blues.",
-                "Auckland", "New Zealand", List.of("Jazz", "Blues"), pool6);
+        Band harbourJazz = bandService.createBand("Harbour Jazz Collective",
+                "Laid-back jazz and blues.", "Auckland", regionOf("Auckland"), "New Zealand", List.of("Jazz", "Blues"), pool6);
         bandMemberService.createBandMember(harbourJazz.getId(), pool6.getId(), List.of("Saxophone"), "Saxophonist");
         bandMemberService.createBandMember(harbourJazz.getId(), pool7.getId(), List.of("Bass"), "Bassist");
 
@@ -139,13 +144,13 @@ public class DevDataSeeder implements CommandLineRunner {
         log.info("ADMIN  admin@bandform.test");
         log.info("NORMAL normal@bandform.test  (member, not owner, of The Owners Band)");
         log.info("NORMAL seeker@bandform.test  (unattached, has a pending request)");
-        log.info("Plus 14 more pooled users, mostly unattached, sharing the same password.");
+        log.info("Plus 16 more pooled users, mostly unattached, sharing the same password.");
         log.info("=== Seeded bands: The Owners Band, Midnight Static, Rust & Bone, Harbour Jazz Collective ===");
     }
 
     private User createUser(String name, String email, String city, String country, String description,
                              List<String> genres, List<String> instruments) {
-        userService.createUser(name, email, PASSWORD, DEFAULT_AGE, city, country, description, genres, instruments, null);
+        userService.createUser(name, email, PASSWORD, DEFAULT_AGE, city, regionOf(city), country, null, null, description, genres, instruments, null);
         return userRepository.findByName(name).orElseThrow();
     }
 
@@ -184,5 +189,17 @@ public class DevDataSeeder implements CommandLineRunner {
         } finally {
             SecurityContextHolder.getContext().setAuthentication(original);
         }
+    }
+    private static final Map<String, String> REGIONS = Map.of(
+            "Auckland", "Auckland",
+            "North Shore", "Auckland",
+            "Hamilton", "Waikato",
+            "Wellington", "Wellington",
+            "Christchurch", "Canterbury",
+            "Melbourne", "Victoria",
+            "Sydney", "New South Wales");
+
+    private static String regionOf(String city) {
+        return REGIONS.get(city);
     }
 }

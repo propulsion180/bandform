@@ -16,6 +16,8 @@ import { useOpenPath } from "../windows/useOpenPath";
 import { useWindowManager } from "../windows/WindowManagerContext";
 import BandChat from "../components/BandChat";
 import { FIELD_MAX } from "../constants/validation";
+import { formatLocation } from "../constants/location";
+import GenreChips from "../components/GenreChips";
 
 const statusBadgeClass: Record<string, string> = {
   PENDING: "badge-warning",
@@ -190,11 +192,11 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
     <div className="page">
       <h2>{band.name}</h2>
       <p>
-        {band.city}, {band.country}
+        {formatLocation(band)}
         {band.owner && <span className="badge badge-muted" style={{ marginLeft: "var(--space-2)" }}>Owned by {band.owner.name}</span>}
       </p>
       <div className="chip-row">
-        {band.genres.map((g) => g && <span key={g.name} className="chip">{g.name}</span>)}
+        <GenreChips genres={band.genres} />
       </div>
       <p>{band.description}</p>
 

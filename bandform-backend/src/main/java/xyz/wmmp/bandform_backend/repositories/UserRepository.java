@@ -9,7 +9,12 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.Assert;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 import xyz.wmmp.bandform_backend.data.User;
+import xyz.wmmp.bandform_backend.data.UserStatus;
 
 import java.time.Instant;
 import java.util.*;
@@ -19,6 +24,13 @@ import static java.util.stream.Collectors.toList;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
     Optional<User> findByName(String name);
+
+    // Targeted update: saving the whole User would cascade its bandMemberships
+    // and could re-create a membership that was just deleted.
+    @Modifying
+    @Transactional
+    @Query("update User u set u.status = :status where u.id = :id")
+    int updateStatus(@Param("id") Long id, @Param("status") UserStatus status);
 
     // Monitoring metrics (see MonitoringResolver).
     long countByLockedTrue();

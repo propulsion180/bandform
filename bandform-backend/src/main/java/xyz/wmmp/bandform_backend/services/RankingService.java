@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
 @Service
 public class RankingService {
 
+    /** How far from the band to look, from narrowest to widest. */
+    public enum SearchArea { CITY, REGION, COUNTRY, ANYWHERE }
+
     /** A candidate and their score, ordered best-first by {@link #rankCandidates}. */
     public record ScoredUser(User user, double score) {}
 
@@ -49,7 +52,8 @@ public class RankingService {
                 .map(BandPosition::getInstrument)
                 .collect(Collectors.toSet());
         Map<User, Double> ranked = new LinkedHashMap<>();
-        for (ScoredUser su : rankCandidates(b, openInstruments, withinCity, withinCountry, sameGenre,
+        SearchArea area = withinCity ? SearchArea.CITY : withinCountry ? SearchArea.COUNTRY : SearchArea.ANYWHERE;
+        for (ScoredUser su : rankCandidates(b, openInstruments, area, sameGenre,
                 singleInstrument, locWeight, genreWeight, null)) {
             ranked.put(su.user(), su.score());
         }
@@ -61,12 +65,12 @@ public class RankingService {
      * first. Used when the band has no open positions yet (e.g. automatic band
      * creation). When {@code statuses} is non-null, only users with one of those
      * statuses are loaded, so the filtering happens in the database.
+     * A band with no genres accepts every genre.
      */
     public List<ScoredUser> rankCandidates(
             Band b,
             Collection<Instrument> wantedInstruments,
-            boolean withinCity,
-            boolean withinCountry,
+            SearchArea area,
             boolean sameGenre,
             boolean singleInstrument,
             int locWeight,
@@ -74,19 +78,17 @@ public class RankingService {
             Collection<UserStatus> statuses
     ){
         Specification<User> spec = (root, query, criteriaBuilder) -> criteriaBuilder.conjunction();
-        if(withinCity){
-            spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.and(
-                    criteriaBuilder.equal(root.get("city"), b.getCity())
-            ));
+        if(area != SearchArea.ANYWHERE){
+            spec = spec.and(sameText("country", b.getCountry()));
+        }
+        if(area == SearchArea.REGION){
+            spec = spec.and(sameText("region", b.getRegion()));
+        }
+        if(area == SearchArea.CITY){
+            spec = spec.and(sameText("city", b.getCity()));
         }
 
-        if(withinCountry){
-            spec = spec.and((root, query, criteriaBuilder) -> criteriaBuilder.and(
-                    criteriaBuilder.equal(root.get("country"), b.getCountry())
-            ));
-        }
-
-        if(sameGenre){
+        if(sameGenre && !b.getGenres().isEmpty()){
             spec = spec.and((root, query, criteriaBuilder) -> {
                 query.distinct(true);
                 return root.join("genres").in(b.getGenres());
@@ -105,14 +107,35 @@ public class RankingService {
                 .toList();
     }
 
+    /** Case- and whitespace-insensitive equality; a blank band value matches nobody. */
+    private static Specification<User> sameText(String field, String value) {
+        String wanted = norm(value);
+        return (root, query, criteriaBuilder) -> wanted == null
+                ? criteriaBuilder.disjunction()
+                : criteriaBuilder.equal(criteriaBuilder.lower(criteriaBuilder.trim(root.<String>get(field))), wanted);
+    }
+
+    static String norm(String s) {
+        return s == null || s.isBlank() ? null : s.trim().toLowerCase();
+    }
+
+    private static boolean same(String a, String b) {
+        String na = norm(a);
+        return na != null && na.equals(norm(b));
+    }
+
     private double score(User u, Band b, Set<Instrument> wanted, boolean singleInstrument, int locWeight, int genreWeight) {
         double score = 0.0;
 
-        if(u.getCountry().equals(b.getCountry())){
+        boolean sameCountry = same(u.getCountry(), b.getCountry());
+        if(sameCountry){
             score += 15.0 * locWeight;
+            if(same(u.getRegion(), b.getRegion())){
+                score += 10.0 * locWeight;
+            }
         }
 
-        if(u.getCity().equals(b.getCity())){
+        if(same(u.getCity(), b.getCity())){
             score += 15.0 * locWeight;
         }
 

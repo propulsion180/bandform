@@ -3,7 +3,7 @@ package xyz.wmmp.bandform_backend.data;
 import java.time.Instant;
 import java.util.List;
 
-public record UserProfile (Long id, String name, String email, Integer age, String city, String country, String description, UserType role, UserStatus status, boolean locked, String lastLoginIp, Instant lastLoginAt, String lastLoginCountry, List<Genre> genres, List<Instrument> instruments, List<BandMember> bandMemberships){
+public record UserProfile (Long id, String name, String email, Integer age, String city, String region, String country, String addressLine, String postcode, String description, UserType role, UserStatus status, boolean locked, String lastLoginIp, Instant lastLoginAt, String lastLoginCountry, List<Genre> genres, List<Instrument> instruments, List<BandMember> bandMemberships){
     public static UserProfile from(User user){
         return new UserProfile(
                 user.getId(),
@@ -11,7 +11,10 @@ public record UserProfile (Long id, String name, String email, Integer age, Stri
                 user.getEmail(),
                 user.getAge(),
                 user.getCity(),
+                user.getRegion(),
                 user.getCountry(),
+                user.getAddressLine(),
+                user.getPostcode(),
                 user.getDescription(),
                 user.getRole(),
                 user.getStatus(),

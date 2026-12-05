@@ -128,7 +128,7 @@ public class UserService {
         return id;
     }
 
-    public UserProfile createUser(String name, String email, String plainPassword, Integer age, String city, String country, String desc, List<String> genreNames, List<String> instrumentNames, UserStatus status){
+    public UserProfile createUser(String name, String email, String plainPassword, Integer age, String city, String region, String country, String addressLine, String postcode, String desc, List<String> genreNames, List<String> instrumentNames, UserStatus status){
         log.debug("Creating user");
         if(userRepository.findByName(name).isPresent()){ throw new IllegalArgumentException("UserName already taken"); }
         User u = new User();
@@ -140,7 +140,10 @@ public class UserService {
         if(age < 16 || age > 120){ throw new IllegalArgumentException("Must be 16 or older to use this service");}
         u.setAge(age);
         u.setCity(city);
+        u.setRegion(blankToNull(region));
         u.setCountry(country);
+        u.setAddressLine(blankToNull(addressLine));
+        u.setPostcode(blankToNull(postcode));
         u.setDescription(desc);
         u.setGenres(genreService.getGenresByNameAndAddIfNecessary(genreNames));
         u.setInstruments(instrumentService.getInstrumentsByNameAndAddIfNecessary(instrumentNames));
@@ -154,7 +157,7 @@ public class UserService {
         return UserProfile.from(userRepository.save(u));
     }
 
-    public Long updateUser(Long uid, String name, String email, Integer age, String city, String country, String desc, UserStatus status, List<String> genreNames, List<String> instrumentNames, List<BandMember> memberships, List<Notification> notifications){
+    public Long updateUser(Long uid, String name, String email, Integer age, String city, String region, String country, String addressLine, String postcode, String desc, UserStatus status, List<String> genreNames, List<String> instrumentNames, List<BandMember> memberships, List<Notification> notifications){
 
        Long upid = Long.parseLong((String) SecurityContextHolder.getContext().getAuthentication().getPrincipal());
        if(!upid.equals(uid)){
@@ -173,6 +176,10 @@ public class UserService {
        if(age != null){u.setAge(age);}
        if(city != null && !city.isBlank()){u.setCity(city);}
        if(country != null && !country.isBlank()){u.setCountry(country);}
+       // Optional address parts: a non-null value replaces them, and blank clears them.
+       if(region != null){u.setRegion(blankToNull(region));}
+       if(addressLine != null){u.setAddressLine(blankToNull(addressLine));}
+       if(postcode != null){u.setPostcode(blankToNull(postcode));}
        if(desc != null && !desc.isBlank()){u.setDescription(desc);}
        if(status != null){
            boolean inBand = !u.getBandMemberships().isEmpty();
@@ -191,6 +198,10 @@ public class UserService {
 
        userRepository.save(u);
        return uid;
+    }
+
+    private static String blankToNull(String s){
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
 }

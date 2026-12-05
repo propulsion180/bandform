@@ -10,8 +10,10 @@ import xyz.wmmp.bandform_backend.data.User;
 import xyz.wmmp.bandform_backend.data.UserStatus;
 import xyz.wmmp.bandform_backend.services.*;
 import xyz.wmmp.bandform_backend.services.RankingService.ScoredUser;
+import xyz.wmmp.bandform_backend.services.RankingService.SearchArea;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -22,22 +24,6 @@ public class RandomizedBandCreator {
 
     /** Only users who opted in to random matching are candidates. */
     static final List<UserStatus> MATCHABLE_STATUSES = List.of(UserStatus.NOBANDRAND, UserStatus.BANDRAND);
-
-    /**
-     * Search areas tried in order: same city, then same country, then anywhere.
-     * A wider area is only searched for instruments a narrower one couldn't fill.
-     */
-    enum SearchArea {
-        CITY(true, true), COUNTRY(false, true), ANYWHERE(false, false);
-
-        final boolean withinCity;
-        final boolean withinCountry;
-
-        SearchArea(boolean withinCity, boolean withinCountry) {
-            this.withinCity = withinCity;
-            this.withinCountry = withinCountry;
-        }
-    }
 
     static final int MAX_VERSATILITY_WEIGHT = 10;
     /** Points per unit of versatility weight for each further band instrument a candidate plays. */
@@ -74,17 +60,20 @@ public class RandomizedBandCreator {
             @Argument String name,
             @Argument List<String> instruments,
             @Argument String city,
+            @Argument String region,
             @Argument String country,
             @Argument List<String> genres,
             @Argument String description,
-            @Argument Integer versatilityWeight
+            @Argument Integer versatilityWeight,
+            @Argument SearchArea maxSearchArea
     ){
         if (versatilityWeight == null || versatilityWeight < 0 || versatilityWeight > MAX_VERSATILITY_WEIGHT) {
             throw new IllegalArgumentException("Versatility weight must be between 0 and " + MAX_VERSATILITY_WEIGHT + ".");
         }
 
         User creator = userService.getUserById(yourUID);
-        Band b = bandService.createBand(name, description, city, country, genres, creator);
+        SearchArea widest = maxSearchArea == null ? SearchArea.ANYWHERE : maxSearchArea;
+        Band b = bandService.createBand(name, description, city, region, country, genres, creator);
 
         Instrument creatorInstrument = instrumentService.getInstrumentsByNameAndAddIfNecessary(List.of(yourInstrument)).getFirst();
         bandMemberService.createBandMember(b, creator, List.of(creatorInstrument), yourRole);
@@ -100,14 +89,15 @@ public class RandomizedBandCreator {
         Set<Long> taken = new HashSet<>();
         taken.add(creator.getId());
 
-        // Each area is ranked at most once, and only if a narrower area left
-        // instruments unfilled.
+        // Widen city -> region -> country -> anywhere, stopping at `widest`. Each
+        // area is ranked at most once, and only if a narrower one left
+        // instruments unfilled. The region step is skipped when the band has none.
         List<Instrument> unfilled = toFill;
-        for (SearchArea area : SearchArea.values()) {
+        for (SearchArea area : searchOrder(widest, b.getRegion())) {
             if (unfilled.isEmpty()) break;
             List<ScoredUser> candidates = withVersatility(
                     rankingService.rankCandidates(
-                            b, unfilled, area.withinCity, area.withinCountry, true, true,
+                            b, unfilled, area, true, true,
                             LOC_WEIGHT, GENRE_WEIGHT, MATCHABLE_STATUSES),
                     bandInstruments, versatilityWeight);
 
@@ -132,6 +122,15 @@ public class RandomizedBandCreator {
         }
 
         return b;
+    }
+
+    /** The areas to search, narrowest first, up to and including {@code widest}. */
+    static List<SearchArea> searchOrder(SearchArea widest, String bandRegion) {
+        boolean hasRegion = bandRegion != null && !bandRegion.isBlank();
+        return Arrays.stream(SearchArea.values())
+                .filter(a -> a.ordinal() <= widest.ordinal())
+                .filter(a -> a != SearchArea.REGION || hasRegion)
+                .toList();
     }
 
     /**
