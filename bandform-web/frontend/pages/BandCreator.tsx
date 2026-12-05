@@ -1,7 +1,10 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation } from "@apollo/client/react";
-import { CREATE_BAND, CREATE_BAND_MEMBER, CREATE_RANDOMIZED_BAND } from "../graphql/mutations";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
+import { CREATE_AUTO_BAND, CREATE_BAND, CREATE_BAND_MEMBER } from "../graphql/mutations";
+import { AUTO_MATCH_SUPPLY, PREVIEW_AUTO_BAND } from "../graphql/queries";
+import LineupReview, { initialSlots, lineupOf, ReviewSlot } from "../components/LineupReview";
+import { useDebounced } from "../hooks/useDebounced";
 import { useAuth } from "../auth/AuthContext";
 import { friendlyError } from "../graphql/errors";
 import TagInput from "../components/TagInput";
@@ -17,14 +20,21 @@ export const SEARCH_STEPS: { area: SearchArea; label: string }[] = [
   { area: "ANYWHERE", label: "No limit" },
 ];
 
-/** "2 musicians added plus you, 1 position still open." */
-export function describeResult(members: number, open: number): string {
-  const added = Math.max(0, members - 1); // members includes the creator
-  if (added === 0 && open === 0) return "Band created with just you.";
-  const addedText =
-    added === 0 ? "No musicians matched yet, so it's just you for now" : `${added} ${added === 1 ? "musician" : "musicians"} added plus you`;
-  const openText = open === 0 ? "every position filled" : `${open} ${open === 1 ? "position" : "positions"} still open`;
-  return `${addedText}, ${openText}.`;
+/** "2 invitations sent (48 hours to reply), 1 position open." */
+export function describeAutoResult(sent: number, open: number, replyWithin: string): string {
+  const parts: string[] = [];
+  if (sent > 0) parts.push(`${sent} ${sent === 1 ? "invitation" : "invitations"} sent (${replyWithin} to reply)`);
+  if (open > 0) parts.push(`${open} ${open === 1 ? "position" : "positions"} open`);
+  if (parts.length === 0) return "Your band is ready. It's just you for now.";
+  return parts.join(", ") + ".";
+}
+
+/** "Drums: 0 in your city · 1 in your region · 2 in your country · 3 anywhere" (region only when given). */
+export function formatSupply(s: { instrument: string; city: number; region?: number | null; country: number; anywhere: number }): string {
+  const parts = [`${s.city} in your city`];
+  if (s.region != null) parts.push(`${s.region} in your region`);
+  parts.push(`${s.country} in your country`, `${s.anywhere} anywhere`);
+  return `${s.instrument}: ${parts.join(" · ")}`;
 }
 
 export default function BandCreator() {
@@ -51,12 +61,34 @@ export default function BandCreator() {
   const [yourRole, setYourRole] = useState("");
   const [versatilityWeight, setVersatilityWeight] = useState(0);
   const [searchStep, setSearchStep] = useState(SEARCH_STEPS.length - 1);
-  const [result, setResult] = useState<{ id: string; members: number; open: number } | null>(null);
+  const [result, setResult] = useState<{
+    id: string;
+    sent: number;
+    open: number;
+    substitutions: string[];
+    replyWithin: string;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // Automatic mode: fill in the form, then review the proposed lineup before anything is sent.
+  const [reviewSlots, setReviewSlots] = useState<ReviewSlot[] | null>(null);
+  const [previewing, setPreviewing] = useState(false);
 
+  const client = useApolloClient();
   const [createBand, { loading: creatingManual }] = useMutation(CREATE_BAND);
   const [createBandMember] = useMutation(CREATE_BAND_MEMBER);
-  const [createRandomizedBand, { loading: creatingAuto }] = useMutation(CREATE_RANDOMIZED_BAND);
+  const [createAutoBand, { loading: creatingAuto }] = useMutation(CREATE_AUTO_BAND);
+
+  // Live availability counts for the instruments listed so far.
+  // Debounce a string key: a fresh object every render would restart the timer forever.
+  const supplyKey = useDebounced(JSON.stringify({ city, region, country, genres, instruments: [...new Set(instruments)] }), 400);
+  const supplyVariables = useMemo(
+    () => JSON.parse(supplyKey) as { city: string; region: string; country: string; genres: string[]; instruments: string[] },
+    [supplyKey]
+  );
+  const { data: supplyData } = useQuery(AUTO_MATCH_SUPPLY, {
+    variables: supplyVariables,
+    skip: mode !== "auto" || supplyVariables.instruments.length === 0 || !supplyVariables.city || !supplyVariables.country,
+  });
 
   if (!user) return null;
 
@@ -83,33 +115,51 @@ export default function BandCreator() {
     }
   };
 
-  const handleAutoSubmit = async (e: React.FormEvent) => {
+  const matchVariables = () => ({
+    yourInstrument,
+    city,
+    region,
+    country,
+    genres,
+    instruments,
+    versatilityWeight,
+    maxSearchArea: SEARCH_STEPS[searchStep].area,
+  });
+
+  const handleFindMusicians = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setPreviewing(true);
     try {
-      const response = await createRandomizedBand({
-        variables: {
-          yourUID: user.id,
-          yourInstrument,
-          yourRole: yourRole || null,
-          name,
-          instruments,
-          city,
-          region,
-          country,
-          genres,
-          description,
-          versatilityWeight,
-          maxSearchArea: SEARCH_STEPS[searchStep].area,
-        },
+      const { data } = await client.query({ query: PREVIEW_AUTO_BAND, variables: matchVariables(), fetchPolicy: "network-only" });
+      setReviewSlots(initialSlots(data?.previewAutoBand ?? []));
+    } catch (error) {
+      setFormError(friendlyError(error, "Couldn't look for musicians. Please try again."));
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleSendInvitations = async () => {
+    if (!reviewSlots) return;
+    setFormError(null);
+    try {
+      const response = await createAutoBand({
+        variables: { ...matchVariables(), yourRole: yourRole || null, name, description, lineup: lineupOf(reviewSlots) },
       });
-      if (response.data?.randomizedBandCreator) {
-        const band = response.data.randomizedBandCreator;
+      const created = response.data?.createAutoBand;
+      if (created) {
         await refreshUser();
-        setResult({ id: band.id, members: band.members.length, open: band.openPositions.length });
+        setResult({
+          id: created.band.id,
+          sent: created.invitationsSent,
+          open: created.openPositions,
+          substitutions: created.substitutions,
+          replyWithin: created.replyWithin,
+        });
       }
     } catch (error) {
-      setFormError(friendlyError(error, "Couldn't assemble the band. Please try again."));
+      setFormError(friendlyError(error, "Couldn't create the band. Please try again."));
     }
   };
 
@@ -124,7 +174,15 @@ export default function BandCreator() {
       <div className="page">
         <div className="card">
           <h2>Band created!</h2>
-          <p>{describeResult(result.members, result.open)}</p>
+          <p>{describeAutoResult(result.sent, result.open, result.replyWithin)}</p>
+          {result.substitutions.map((note) => (
+            <p key={note} className="field-hint">
+              {note}
+            </p>
+          ))}
+          {result.sent > 0 && (
+            <p className="field-hint">If someone declines or doesn't reply, we'll invite the next best musician automatically.</p>
+          )}
           <a className="small-button" onClick={() => goToBand(result.id)}>
             Go to your band
           </a>
@@ -157,10 +215,31 @@ export default function BandCreator() {
     );
   }
 
+  if (mode === "auto" && reviewSlots) {
+    return (
+      <div className="form-container">
+        <h2>Review your lineup</h2>
+        <p className="field-hint">
+          Nothing has been sent yet. Swap anyone you'd rather not invite, or leave a slot open to fill it yourself later.
+        </p>
+        <LineupReview slots={reviewSlots} onChange={setReviewSlots} />
+        {formErrorNote}
+        <div className="navButtonContainer">
+          <button type="button" className="small-button" onClick={handleSendInvitations} disabled={creatingAuto}>
+            {creatingAuto ? "Sending..." : "Send invitations & create band"}
+          </button>
+          <button type="button" className="small-button secondary" onClick={() => setReviewSlots(null)}>
+            Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="form-container">
       <h2>{mode === "manual" ? "Create a band" : "Automatic band creator"}</h2>
-      <form onSubmit={mode === "manual" ? handleManualSubmit : handleAutoSubmit}>
+      <form onSubmit={mode === "manual" ? handleManualSubmit : handleFindMusicians}>
         <div>
           <label>Band name</label>
           <input
@@ -254,6 +333,13 @@ export default function BandCreator() {
               hint="Every instrument the finished band should have. Add one twice to find two players. If yours is on the list, you fill that slot."
               allowDuplicates
             />
+            {supplyData && supplyData.autoMatchSupply.length > 0 && (
+              <ul className="supply-lines" aria-label="Musicians available">
+                {supplyData.autoMatchSupply.map((s) => (
+                  <li key={s.instrument}>{formatSupply(s)}</li>
+                ))}
+              </ul>
+            )}
             <div>
               <label>How far to look: {SEARCH_STEPS[searchStep].label}</label>
               <input
@@ -286,8 +372,8 @@ export default function BandCreator() {
               </p>
             </div>
             {formErrorNote}
-            <button type="submit" className="small-button" disabled={creatingAuto}>
-              {creatingAuto ? "Assembling band..." : "Create band automatically"}
+            <button type="submit" className="small-button" disabled={previewing}>
+              {previewing ? "Looking..." : "Find musicians"}
             </button>
           </>
         )}

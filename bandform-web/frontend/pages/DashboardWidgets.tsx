@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@apollo/client/react";
 import { useAuth } from "../auth/AuthContext";
@@ -40,10 +40,23 @@ export function YourBandsWidget() {
 export function RecommendedBandsWidget() {
   const { user } = useAuth();
   const openBand = useOpenBandWindow();
-  const { data, loading } = useQuery(GET_RECOMMENDED_BANDS, {
+  const { data, loading, refetch } = useQuery(GET_RECOMMENDED_BANDS, {
     variables: { withinCity: false, withinCountry: true, sameGenre: true, locGenreWeight: 0 },
     skip: !user,
   });
+
+  // Recommendations leave out the user's own bands, so ask again whenever
+  // their memberships change (after the first load). `me` is kept current by
+  // refreshUser() after the user's own actions and by NotificationListener
+  // when someone else changes their memberships.
+  const membershipKey = user?.bandMemberships.map((m) => m?.band?.id).sort().join(",") ?? "";
+  const firstKey = useRef(membershipKey);
+  useEffect(() => {
+    if (membershipKey !== firstKey.current) {
+      firstKey.current = membershipKey;
+      refetch();
+    }
+  }, [membershipKey, refetch]);
 
   return (
     <>

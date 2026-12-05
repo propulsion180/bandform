@@ -7,6 +7,7 @@ import xyz.wmmp.bandform_backend.data.Band;
 import xyz.wmmp.bandform_backend.data.BandPosition;
 import xyz.wmmp.bandform_backend.data.Genre;
 import xyz.wmmp.bandform_backend.data.Instrument;
+import xyz.wmmp.bandform_backend.data.SearchArea;
 import xyz.wmmp.bandform_backend.data.User;
 import xyz.wmmp.bandform_backend.data.UserStatus;
 import xyz.wmmp.bandform_backend.repositories.UserRepository;
@@ -21,9 +22,6 @@ import java.util.stream.Collectors;
 
 @Service
 public class RankingService {
-
-    /** How far from the band to look, from narrowest to widest. */
-    public enum SearchArea { CITY, REGION, COUNTRY, ANYWHERE }
 
     /** A candidate and their score, ordered best-first by {@link #rankCandidates}. */
     public record ScoredUser(User user, double score) {}

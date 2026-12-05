@@ -1,21 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { describeResult } from "./BandCreator";
+import { describeAutoResult, formatSupply } from "./BandCreator";
 
-describe("describeResult", () => {
-  it("counts only the musicians added besides the creator", () => {
-    expect(describeResult(3, 1)).toBe("2 musicians added plus you, 1 position still open.");
+describe("describeAutoResult", () => {
+  it("reports invitations with the reply window and open positions", () => {
+    expect(describeAutoResult(2, 1, "48 hours")).toBe("2 invitations sent (48 hours to reply), 1 position open.");
   });
 
   it("uses singular forms", () => {
-    expect(describeResult(2, 2)).toBe("1 musician added plus you, 2 positions still open.");
+    expect(describeAutoResult(1, 0, "48 hours")).toBe("1 invitation sent (48 hours to reply).");
+    expect(describeAutoResult(0, 1, "48 hours")).toBe("1 position open.");
   });
 
-  it("handles a fully filled band", () => {
-    expect(describeResult(4, 0)).toBe("3 musicians added plus you, every position filled.");
+  it("handles a band of just the creator", () => {
+    expect(describeAutoResult(0, 0, "48 hours")).toBe("Your band is ready. It's just you for now.");
+  });
+});
+
+describe("formatSupply", () => {
+  it("lists counts from nearest to anywhere", () => {
+    expect(formatSupply({ instrument: "Drums", city: 0, region: 1, country: 2, anywhere: 3 })).toBe(
+      "Drums: 0 in your city · 1 in your region · 2 in your country · 3 anywhere"
+    );
   });
 
-  it("handles nobody matched", () => {
-    expect(describeResult(1, 2)).toBe("No musicians matched yet, so it's just you for now, 2 positions still open.");
-    expect(describeResult(1, 0)).toBe("Band created with just you.");
+  it("leaves out the region when none was given", () => {
+    expect(formatSupply({ instrument: "Bass", city: 1, region: null, country: 1, anywhere: 4 })).toBe(
+      "Bass: 1 in your city · 1 in your country · 4 anywhere"
+    );
   });
 });

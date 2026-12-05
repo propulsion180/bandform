@@ -4,6 +4,9 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.time.Instant;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -21,6 +24,18 @@ public interface JoinRequestRepository extends JpaRepository<JoinRequest, Long>{
     Optional<List<JoinRequest>> findByUserId(Long user_id);
     Optional<List<JoinRequest>> findByBandId(Long band_id);
     Optional<List<JoinRequest>> findByPositionId(Long position_id);
+
+    /** Musicians holding an unanswered auto-matched invitation: they get one at a time. */
+    @Query("select distinct jr.user.id from JoinRequest jr where jr.autoMatched = true and jr.status = xyz.wmmp.bandform_backend.data.RequestStatus.PENDING")
+    Set<Long> findUserIdsWithPendingAutoInvites();
+
+    /** Everyone this band has ever invited, whatever happened, so nobody is invited twice. */
+    @Query("select distinct jr.user.id from JoinRequest jr where jr.band.id = :bandId and jr.invitedByBand = true")
+    Set<Long> findUserIdsInvitedByBand(@Param("bandId") Long bandId);
+
+    boolean existsByPositionIdAndStatus(Long positionId, xyz.wmmp.bandform_backend.data.RequestStatus status);
+
+    List<JoinRequest> findByAutoMatchedTrueAndStatusAndExpiresAtBefore(xyz.wmmp.bandform_backend.data.RequestStatus status, Instant cutoff);
 }
 
 //@Repository

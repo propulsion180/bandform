@@ -1,5 +1,10 @@
 package xyz.wmmp.bandform_backend.services;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
+import java.time.Instant;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import xyz.wmmp.bandform_backend.data.*;
@@ -24,9 +29,12 @@ public class JoinRequestService {
     private final NotificationRepository notificationRepository;
     private final NotificationPublisher notificationPublisher;
     private final BandAuthorizationService bandAuthorizationService;
+    private final NotificationService notificationService;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     @Autowired
-    public JoinRequestService(JoinRequestRepository joinRequestRepository, UserService userService, BandService bandService, BandPositionService bandPositionService, InstrumentService instrumentService, BandMemberService bandMemberService, NotificationRepository notificationRepository, NotificationPublisher notificatonPublisher, BandAuthorizationService bandAuthorizationService){
+    public JoinRequestService(JoinRequestRepository joinRequestRepository, UserService userService, BandService bandService, BandPositionService bandPositionService, InstrumentService instrumentService, BandMemberService bandMemberService, NotificationRepository notificationRepository, NotificationPublisher notificatonPublisher, BandAuthorizationService bandAuthorizationService, NotificationService notificationService, ApplicationEventPublisher events, Clock clock){
         this.joinRequestRepository = joinRequestRepository;
         this.userService = userService;
         this.bandService = bandService;
@@ -36,6 +44,9 @@ public class JoinRequestService {
         this.notificationRepository = notificationRepository;
         this.notificationPublisher = notificatonPublisher;
         this.bandAuthorizationService = bandAuthorizationService;
+        this.notificationService = notificationService;
+        this.events = events;
+        this.clock = clock;
     }
 
     public List<JoinRequest> getAllJoinRequests(Long id){
@@ -63,7 +74,13 @@ public class JoinRequestService {
         if (!allowed) {
             throw new org.springframework.security.access.AccessDeniedException("You can only withdraw your own request or cancel your own band's invitation.");
         }
-        joinRequestRepository.deleteById(id);
+        if (jr.isAutoMatched() && jr.getStatus() == RequestStatus.PENDING) {
+            // Keep a record so backfill never re-invites someone the band withdrew.
+            jr.setStatus(RequestStatus.CANCELLED);
+            joinRequestRepository.save(jr);
+        } else {
+            joinRequestRepository.deleteById(id);
+        }
 
         if (jr.isInvitedByBand()) {
             Notification n = new Notification();
@@ -120,31 +137,64 @@ public class JoinRequestService {
         bandAuthorizationService.requireBandManager(b);
 
         BandPosition position = bandPositionService.getBandPositionById(positionId);
-
-        JoinRequest jr = new JoinRequest();
         User candidate = userService.getUserById(candidateUserId);
+        return createInvitation(b, position, candidate, proposedRole, message, false, null,
+                b.getName() + " invited you to join as " + proposedRole + ".");
+    }
+
+    /**
+     * Records a band's invitation and notifies the musician. No permission
+     * check: callers either checked it (inviteToBand) or act for the system
+     * (automatic matching and backfill).
+     */
+    public JoinRequest createInvitation(Band b, BandPosition position, User candidate, String proposedRole, String message,
+                                        boolean autoMatched, Instant expiresAt, String notificationText){
+        JoinRequest jr = new JoinRequest();
         jr.setUser(candidate);
         jr.setBand(b);
         jr.setPosition(position);
-        jr.setInterestedInstruments(List.of(position.getInstrument()));
+        jr.setInterestedInstruments(new ArrayList<>(List.of(position.getInstrument())));
         jr.setMessage(message);
-        jr.setRequestedDate(LocalDateTime.now());
+        jr.setRequestedDate(LocalDateTime.now(clock));
         jr.setInvitedByBand(true);
         jr.setProposedRole(proposedRole);
+        jr.setAutoMatched(autoMatched);
+        jr.setExpiresAt(expiresAt);
         jr = joinRequestRepository.save(jr);
         List<JoinRequest> toUpdate = b.getJoinRequests();
         toUpdate.add(jr);
-        bandService.updateBand(bandId, null, null, null, null, null, null, null, toUpdate);
+        bandService.updateBand(b.getId(), null, null, null, null, null, null, null, toUpdate);
 
-        Notification n = new Notification();
-        n.setUser(candidate);
-        n.setMessage(b.getName() + " invited you to join as " + proposedRole + ".");
-        n.setRead(false);
-        n.setSender(b.getName());
-        notificationRepository.save(n);
-        notificationPublisher.publish(candidate.getId(), n);
-
+        notificationService.send(candidate, b.getName(), notificationText);
         return jr;
+    }
+
+    /** Only a pending invitation or request that hasn't lapsed can be answered. */
+    private void requireOpen(JoinRequest jr){
+        boolean lapsed = jr.getExpiresAt() != null && !Instant.now(clock).isBefore(jr.getExpiresAt());
+        if (jr.getStatus() != RequestStatus.PENDING || lapsed) {
+            throw new IllegalArgumentException("This invitation is no longer open.");
+        }
+    }
+
+    /**
+     * Expires auto-matched invitations whose time is up and starts backfill for
+     * each one. Called by AutoMatchExpiryJob; returns how many expired.
+     */
+    @Transactional
+    public int expireOverdueAutoInvites(){
+        List<JoinRequest> overdue = joinRequestRepository
+                .findByAutoMatchedTrueAndStatusAndExpiresAtBefore(RequestStatus.PENDING, Instant.now(clock));
+        for (JoinRequest jr : overdue) {
+            jr.setStatus(RequestStatus.EXPIRED);
+            joinRequestRepository.save(jr);
+            notificationService.send(jr.getUser(), jr.getBand().getName(),
+                    "Your invitation to join " + jr.getBand().getName() + " as " + jr.getProposedRole() + " has expired.");
+            if (jr.getPosition() != null) {
+                events.publishEvent(new AutoInviteEnded(jr.getPosition().getId(), jr.getUser().getName(), AutoInviteEnded.Reason.EXPIRED));
+            }
+        }
+        return overdue.size();
     }
 
     public Long reject(Long jRID){
@@ -155,6 +205,7 @@ public class JoinRequestService {
         } else {
             bandAuthorizationService.requireBandManager(jr.getBand());
         }
+        requireOpen(jr);
 
         jr.setStatus(RequestStatus.REJECTED);
         joinRequestRepository.save(jr);
@@ -178,6 +229,10 @@ public class JoinRequestService {
             notificationPublisher.publish(member.getId(), mn);
         });
 
+        if (jr.isAutoMatched() && jr.getPosition() != null) {
+            events.publishEvent(new AutoInviteEnded(jr.getPosition().getId(), jr.getUser().getName(), AutoInviteEnded.Reason.DECLINED));
+        }
+
         return jRID;// notify hook for notifications
     }
 
@@ -189,6 +244,8 @@ public class JoinRequestService {
         } else {
             bandAuthorizationService.requireBandManager(jr.getBand());
         }
+
+        requireOpen(jr);
 
         String role = (bandRole != null && !bandRole.isBlank()) ? bandRole : jr.getProposedRole();
 

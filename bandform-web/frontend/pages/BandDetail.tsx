@@ -12,6 +12,7 @@ import {
 } from "../graphql/mutations";
 import { useAuth } from "../auth/AuthContext";
 import { friendlyError } from "../graphql/errors";
+import { timeLeft } from "../constants/time";
 import { useOpenPath } from "../windows/useOpenPath";
 import { useWindowManager } from "../windows/WindowManagerContext";
 import BandChat from "../components/BandChat";
@@ -23,6 +24,8 @@ const statusBadgeClass: Record<string, string> = {
   PENDING: "badge-warning",
   ACCEPTED: "badge-success",
   REJECTED: "badge-danger",
+  EXPIRED: "badge-muted",
+  CANCELLED: "badge-muted",
 };
 
 export default function BandDetail({ bandId: id }: { bandId: string }) {
@@ -81,6 +84,13 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
   const [rejectJoinRequest] = useMutation(REJECT_JOIN_REQUEST);
   const [deleteJoinRequest] = useMutation(DELETE_JOIN_REQUEST);
 
+  // Owners see each open position's invitation status on Overview, so load the
+  // band's requests and invitations up front (they're owner-only).
+  const ownsBand = !!data?.band && (data.band.owner?.id === user?.id || isAdmin);
+  useEffect(() => {
+    if (ownsBand && id) loadJoinRequests({ variables: { bID: id } });
+  }, [ownsBand, id, loadJoinRequests]);
+
   if (!id) return null;
   if (loading) return <div className="page">Loading band...</div>;
 
@@ -91,6 +101,11 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
   const isMember = myMembership != null;
   const isOwner = band.owner?.id === user?.id || isAdmin;
   const myInstruments = user?.instruments.map((i) => i?.name).filter(Boolean) as string[] | undefined;
+
+  const pendingInvitationFor = (positionId: string) =>
+    jrData?.bandJoinRequests?.find(
+      (r) => r?.position?.id === positionId && r.status === "PENDING" && r.invitedByBand
+    );
 
   const handleOpenManage = () => {
     setTab("manage");
@@ -264,15 +279,26 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
                 <strong>{position!.instrument.name}</strong>
                 <p>{position!.description}</p>
                 {isOwner ? (
-                  <a
-                    className="small-button secondary"
-                    onClick={() => {
-                      handleOpenManage();
-                      setFindMembersFor(position!.id);
-                    }}
-                  >
-                    Find members
-                  </a>
+                  <>
+                    {(() => {
+                      const invite = pendingInvitationFor(position!.id);
+                      return invite ? (
+                        <p className="field-hint">
+                          Invitation sent to {invite.user?.name}
+                          {invite.expiresAt ? ` · ${timeLeft(invite.expiresAt)}` : ""}
+                        </p>
+                      ) : null;
+                    })()}
+                    <a
+                      className="small-button secondary"
+                      onClick={() => {
+                        handleOpenManage();
+                        setFindMembersFor(position!.id);
+                      }}
+                    >
+                      Find members
+                    </a>
+                  </>
                 ) : isMember ? (
                   <span className="badge badge-muted">Recruiting</span>
                 ) : joinPositionId === position!.id ? (
@@ -420,7 +446,12 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
             return (
               <div key={requestId} className="card" style={{ marginBottom: "var(--space-2)" }}>
                 {request.invitedByBand ? (
-                  <strong>You invited {request.user?.name}{request.proposedRole ? ` as ${request.proposedRole}` : ""}</strong>
+                  <strong>
+                    You invited {request.user?.name}
+                    {request.proposedRole ? ` as ${request.proposedRole}` : ""}
+                    {request.autoMatched ? " (matched automatically)" : ""}
+                    {request.status === "PENDING" && request.expiresAt ? ` · ${timeLeft(request.expiresAt)}` : ""}
+                  </strong>
                 ) : (
                   <strong>{request.user?.name} wants to join</strong>
                 )}{" "}

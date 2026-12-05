@@ -5,12 +5,15 @@ import { GET_BAND_JOIN_REQUESTS, GET_USER_JOIN_REQUESTS } from "../graphql/queri
 import { ACCEPT_JOIN_REQUEST, REJECT_JOIN_REQUEST } from "../graphql/mutations";
 import { useAuth } from "../auth/AuthContext";
 import { friendlyError } from "../graphql/errors";
+import { timeLeft } from "../constants/time";
 import { useOpenBandWindow } from "../windows/WindowManagerContext";
 
 const statusBadgeClass: Record<string, string> = {
   PENDING: "badge-warning",
   ACCEPTED: "badge-success",
   REJECTED: "badge-danger",
+  EXPIRED: "badge-muted",
+  CANCELLED: "badge-muted",
 };
 
 function ReceivedForBand({ bandId, bandName }: { bandId: string; bandName: string }) {
@@ -92,10 +95,12 @@ export default function Requests() {
   const openBand = useOpenBandWindow();
   const [tab, setTab] = useState<"requests" | "invitations" | "managing">("requests");
 
-  const { data } = useQuery(GET_USER_JOIN_REQUESTS, {
+  const { data, refetch } = useQuery(GET_USER_JOIN_REQUESTS, {
     variables: { uID: user?.id ?? "" },
     skip: !user,
   });
+  // Which invitation's Accept/Decline last failed, and why (e.g. it expired meanwhile).
+  const [invitationError, setInvitationError] = useState<{ id: string; message: string } | null>(null);
 
   const [acceptJoinRequest] = useMutation(ACCEPT_JOIN_REQUEST);
   const [rejectJoinRequest] = useMutation(REJECT_JOIN_REQUEST);
@@ -157,15 +162,30 @@ export default function Requests() {
                   <strong>{request.band.name}</strong>
                 </Link>{" "}
                 invited you{request.proposedRole ? ` as ${request.proposedRole}` : ""}{" "}
-                <span className={`badge ${statusBadgeClass[request.status]}`}>{request.status}</span>
+                <span className={`badge ${statusBadgeClass[request.status]}`}>{request.status}</span>{" "}
+                {request.autoMatched && <span className="badge badge-accent">Matched for you</span>}
                 <p>{request.message}</p>
+                {request.status === "PENDING" && request.expiresAt && (
+                  <p className="field-hint">Reply soon: {timeLeft(request.expiresAt)}.</p>
+                )}
+                {invitationError?.id === request.id && (
+                  <p className="error-text" role="alert">
+                    {invitationError.message}
+                  </p>
+                )}
                 {request.status === "PENDING" && (
                   <div className="navButtonContainer">
                     <a
                       className="small-button"
                       onClick={async () => {
-                        await acceptJoinRequest({ variables: { id: request.id } });
-                        await refreshUser();
+                        setInvitationError(null);
+                        try {
+                          await acceptJoinRequest({ variables: { id: request.id } });
+                          await refreshUser();
+                        } catch (error) {
+                          setInvitationError({ id: request.id, message: friendlyError(error, "Couldn't accept the invitation.") });
+                        }
+                        refetch();
                       }}
                     >
                       Accept
@@ -173,7 +193,13 @@ export default function Requests() {
                     <a
                       className="small-button danger"
                       onClick={async () => {
-                        await rejectJoinRequest({ variables: { id: request.id } });
+                        setInvitationError(null);
+                        try {
+                          await rejectJoinRequest({ variables: { id: request.id } });
+                        } catch (error) {
+                          setInvitationError({ id: request.id, message: friendlyError(error, "Couldn't decline the invitation.") });
+                        }
+                        refetch();
                       }}
                     >
                       Decline

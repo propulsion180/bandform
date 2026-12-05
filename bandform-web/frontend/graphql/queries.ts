@@ -164,3 +164,47 @@ export const SYSTEM_METRICS = graphql(`
     }
   }
 `);
+
+export const PREVIEW_AUTO_BAND = graphql(`
+  query PreviewAutoBand(
+    $yourInstrument: String!
+    $city: String!
+    $region: String
+    $country: String!
+    $genres: [String!]!
+    $instruments: [String!]!
+    $versatilityWeight: Int!
+    $maxSearchArea: SearchArea
+  ) {
+    previewAutoBand(
+      yourInstrument: $yourInstrument
+      city: $city
+      region: $region
+      country: $country
+      genres: $genres
+      instruments: $instruments
+      versatilityWeight: $versatilityWeight
+      maxSearchArea: $maxSearchArea
+    ) {
+      instrument
+      first {
+        ...UserCardFields
+      }
+      alternatives {
+        ...UserCardFields
+      }
+    }
+  }
+`);
+
+export const AUTO_MATCH_SUPPLY = graphql(`
+  query AutoMatchSupply($city: String!, $region: String, $country: String!, $genres: [String!]!, $instruments: [String!]!) {
+    autoMatchSupply(city: $city, region: $region, country: $country, genres: $genres, instruments: $instruments) {
+      instrument
+      city
+      region
+      country
+      anywhere
+    }
+  }
+`);
