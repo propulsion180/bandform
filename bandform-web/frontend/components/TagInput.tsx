@@ -5,9 +5,10 @@ interface TagInputProps {
   values: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
+  hint?: string;
 }
 
-export default function TagInput({ label, values, onChange, placeholder }: TagInputProps) {
+export default function TagInput({ label, values, onChange, placeholder, hint }: TagInputProps) {
   const [draft, setDraft] = useState("");
 
   const addTag = () => {
@@ -53,6 +54,7 @@ export default function TagInput({ label, values, onChange, placeholder }: TagIn
         onKeyDown={handleKeyDown}
         onBlur={addTag}
       />
+      {hint && <p className="field-hint">{hint}</p>}
     </div>
   );
 }

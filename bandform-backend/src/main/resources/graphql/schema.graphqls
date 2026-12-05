@@ -311,7 +311,8 @@ type Mutation {
         country: String!
         genres: [String!]!
         description: String!
-        instrumentSearchDepth: Int!
+        # 0-10: how strongly to prefer musicians who also play other instruments the band needs.
+        versatilityWeight: Int!
     ): Band!
 
     sendMessage(bandId: ID!, body: String!): Message!

@@ -11,6 +11,7 @@ import xyz.wmmp.bandform_backend.data.BandMember;
 import xyz.wmmp.bandform_backend.services.BandAuthorizationService;
 import xyz.wmmp.bandform_backend.services.BandMemberService;
 import xyz.wmmp.bandform_backend.services.BandService;
+import xyz.wmmp.bandform_backend.services.NotificationService;
 
 import java.util.List;
 
@@ -19,12 +20,14 @@ public class BandMemberResolver {
     private final BandMemberService bandMemberService;
     private final BandService bandService;
     private final BandAuthorizationService bandAuthorizationService;
+    private final NotificationService notificationService;
 
     @Autowired
-    public BandMemberResolver(BandMemberService bandMemberService, BandService bandService, BandAuthorizationService bandAuthorizationService){
+    public BandMemberResolver(BandMemberService bandMemberService, BandService bandService, BandAuthorizationService bandAuthorizationService, NotificationService notificationService){
         this.bandMemberService = bandMemberService;
         this.bandService = bandService;
         this.bandAuthorizationService = bandAuthorizationService;
+        this.notificationService = notificationService;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -54,6 +57,13 @@ public class BandMemberResolver {
         if (!allowed) {
             throw new AccessDeniedException("You can only remove yourself, or manage members if you own this band.");
         }
-        return bandMemberService.removeMember(bmID);
+        boolean removedBySomeoneElse = !bandAuthorizationService.isSelf(bm.getUser().getId());
+        Long removed = bandMemberService.removeMember(bmID);
+        if (removedBySomeoneElse) {
+            // Lets the removed member's client refresh its band list straight away.
+            notificationService.send(bm.getUser(), bm.getBand().getName(),
+                    "You were removed from " + bm.getBand().getName() + ".");
+        }
+        return removed;
     }
 }

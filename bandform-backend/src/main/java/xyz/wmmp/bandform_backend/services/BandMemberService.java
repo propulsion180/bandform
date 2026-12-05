@@ -38,6 +38,12 @@ public class BandMemberService {
     }
 
     public BandMember createBandMember(Band band, User user, List<Instrument> instruments, String role){
+        // Joining a band takes the user out of the random-matching pool, as the
+        // (Long, Long, ...) overload below does, so automatic band creation
+        // can't place them in a second band.
+        user.setStatus(UserStatus.BAND);
+        userRepository.save(user);
+
         BandMember bm = new BandMember();
         bm.setUser(user);
         bm.setBand(band);

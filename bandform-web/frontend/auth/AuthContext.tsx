@@ -24,12 +24,19 @@ const AuthContext = createContext<AuthContextValue>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data, loading, refetch } = useQuery(GET_ME, { fetchPolicy: "network-only" });
   const [user, setUser] = useState<CurrentUser | null>(null);
+  // True once the first `me` result has been copied into `user`. Until then we
+  // still report loading: `loading` turns false a render before the effect
+  // below runs, and in that gap a signed-in user would look signed out and get
+  // redirected to /login (e.g. when reloading /band/5).
+  const [synced, setSynced] = useState(false);
 
   useEffect(() => {
+    if (loading) return;
     if (data?.me) {
       setUser(data.me);
     }
-  }, [data]);
+    setSynced(true);
+  }, [data, loading]);
 
   // Fetch the authenticated `me` after login: the login mutation's own
   // response resolves fields while the request is still anonymous (the session
@@ -43,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = user?.role === "ADMIN" || user?.role === "OWNER";
 
   return (
-    <AuthContext.Provider value={{ user, loading: loading && user === null, setUser, refreshUser, isAdmin }}>
+    <AuthContext.Provider value={{ user, loading: !synced, setUser, refreshUser, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

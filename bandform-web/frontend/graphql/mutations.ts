@@ -296,7 +296,7 @@ export const CREATE_RANDOMIZED_BAND = graphql(`
     $country: String!
     $genres: [String!]!
     $description: String!
-    $instrumentSearchDepth: Int!
+    $versatilityWeight: Int!
   ) {
     randomizedBandCreator(
       yourUID: $yourUID
@@ -308,7 +308,7 @@ export const CREATE_RANDOMIZED_BAND = graphql(`
       country: $country
       genres: $genres
       description: $description
-      instrumentSearchDepth: $instrumentSearchDepth
+      versatilityWeight: $versatilityWeight
     ) {
       id
       name
