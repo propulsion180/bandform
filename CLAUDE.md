@@ -56,7 +56,13 @@ Android (run from `bandform-android/`): `./gradlew assembleDebug`.
 
 ### Matching
 - `RankingService.rankCandidates` scores users by location (country, then region, then city, compared ignoring case and spaces), genre and instrument, best first. `SearchArea` (CITY, REGION, COUNTRY, ANYWHERE) sets the location filter.
-- `RandomizedBandCreator` (automatic band creation) widens through the search areas up to the caller's `maxSearchArea`, skipping REGION when the band has none. Only users with status `NOBANDRAND`/`BANDRAND` are candidates. Each requested instrument slot (duplicates allowed) goes to the best free player; unfilled slots become open positions. `versatilityWeight` boosts players who cover several of the band's instruments.
+- Automatic band creation works by invitation (`AutoMatchService`, exposed by `AutoMatchResolver`):
+  - `previewAutoBand` proposes a lineup and creates nothing. `LineupPlanner`, which is pure logic with no database access, widens through the search areas up to `maxSearchArea`, skipping REGION when the band has none. It fills each slot (repeats allowed) with the best free musician and lists runners-up.
+  - `createAutoBand` takes the reviewed lineup, creates the band and an open position per slot, and sends auto-matched invitations (`JoinRequest.autoMatched`, `expiresAt`).
+  - Only `NOBANDRAND`/`BANDRAND` users are candidates. A musician holds at most one pending auto-matched invitation, and a band never re-invites someone it already invited. `versatilityWeight` boosts players who cover several of the band's instruments.
+  - Declining (`JoinRequestService.reject`) or expiry (`AutoMatchExpiryJob`, every `app.automatch.expiry-check`) publishes `AutoInviteEnded`. `AutoMatchService.onInviteEnded` then invites the next musician, using the search settings stored on `Band`, or tells the owner nobody is left. It runs after the triggering change commits, in its own transaction.
+  - Invitations last `app.automatch.invite-ttl` (default `PT48H`). For demos, run with `-Dspring-boot.run.arguments="--app.automatch.invite-ttl=PT2M --app.automatch.expiry-check=PT15S"`. Tests set `app.scheduling.enabled=false` and call `expireOverdueAutoInvites()` directly. `Clock` is a bean.
+  - `autoMatchSupply` returns available-musician counts per instrument and distance. It never names anyone, and like `previewAutoBand` it never creates genre or instrument rows.
 - A band with no genres accepts any genre. `GenreService.withoutWildcards` strips "any" / "any genre" before saving.
 - Users have optional `region`, `addressLine` and `postcode`; bands have `region`. Street and postcode are private.
 
@@ -66,7 +72,7 @@ Android (run from `bandform-android/`): `./gradlew assembleDebug`.
 - `BandService.updateBand(...)` is the positional helper internal flows use to replace member/position/request lists. Owner edits go through `updateBandDetails`, where an empty genre list means "any genre".
 
 ### Notifications and subscriptions
-- `NotificationService.send` stores a notification and pushes it to the recipient. The web client's `NotificationListener` refetches `me` and band data whenever one arrives. Notify users when someone else changes their memberships (auto-match, removal) so their UI updates; for the user's own actions the page calls `refreshUser()`.
+- `NotificationService.send` stores a notification and pushes it to the recipient (after commit, when a transaction is active). The web client's `NotificationListener` refetches `me` and band data whenever one arrives. Notify users when someone else changes their memberships (auto-match, removal) so their UI updates; for the user's own actions the page calls `refreshUser()`.
 - Cookies are unreliable on WebSocket handshakes, so subscriptions authenticate with a ticket instead. The client calls the `issueWsTicket` mutation over HTTP, then passes the ticket as a subscription argument (`messageAdded(bandId, ticket)`, `notifications(ticket)`). `WsTicketService` stores tickets in memory; each is single-use with a 30-second lifetime.
 - `MessagePublisher` and `NotificationPublisher` are in-process Reactor sinks, so the backend assumes a single instance.
 
@@ -79,7 +85,7 @@ Self/admin-only fields (`email`, `locked`, `lastLogin*`, `addressLine`, `postcod
 
 ### Profiles and data
 - **Default profile:** H2 in memory. `DevDataSeeder` runs when `app.seed-data.enabled=true`, which is the default.
-- **`prod` profile** (`application-prod.properties`): Postgres from the `DB_*` env vars, `ddl-auto=update` (there is no migration tool), Secure cookies, no seeder, H2 console disabled.
+- **`prod` profile** (`application-prod.properties`): Postgres from the `DB_*` env vars, `ddl-auto=update` (there is no migration tool, and it won't widen enum check constraints; see "Upgrading an existing database" in `DEPLOYMENT.md`), Secure cookies, no seeder, H2 console disabled.
 - `SERVER_JWT_SECRET` must be at least 32 bytes in every profile, or startup fails.
 
 ### Web frontend structure

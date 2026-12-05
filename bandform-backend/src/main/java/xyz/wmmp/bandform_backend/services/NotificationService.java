@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import xyz.wmmp.bandform_backend.repositories.NotificationRepository;
 import xyz.wmmp.bandform_backend.data.Notification;
 import xyz.wmmp.bandform_backend.data.User;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class NotificationService{
@@ -28,7 +30,19 @@ public class NotificationService{
     n.setMessage(message);
     n.setRead(false);
     n = notificationRepository.save(n);
-    notificationPublisher.publish(recipient.getId(), n);
+    Notification saved = n;
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      // Push only once the change behind the notification is committed, so a
+      // client that refetches on receipt sees it.
+      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+        @Override
+        public void afterCommit() {
+          notificationPublisher.publish(recipient.getId(), saved);
+        }
+      });
+    } else {
+      notificationPublisher.publish(recipient.getId(), n);
+    }
     return n;
   }
 

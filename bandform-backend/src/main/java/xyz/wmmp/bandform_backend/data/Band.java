@@ -45,6 +45,13 @@ public class Band{
     @Size(max = 100)
     private String region;
 
+    // Settings from automatic band creation, reused to invite the next musician
+    // when an invitation is declined or expires. Null for bands made by hand.
+    @Enumerated(EnumType.STRING)
+    private SearchArea autoMatchArea;
+
+    private Integer autoMatchVersatility;
+
     @ManyToMany
     @JoinTable(
             name = "band_genres",

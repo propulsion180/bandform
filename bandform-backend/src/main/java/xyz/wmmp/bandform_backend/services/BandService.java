@@ -86,6 +86,13 @@ public class BandService {
         return id;
     }
 
+    /** Remembers how an automatically created band searched, so backfill can search the same way. */
+    public void setAutoMatchSettings(Band b, SearchArea area, int versatility){
+        b.setAutoMatchArea(area);
+        b.setAutoMatchVersatility(versatility);
+        bandRepository.save(b);
+    }
+
     private static String blankToNull(String s){
         return s == null || s.isBlank() ? null : s.trim();
     }

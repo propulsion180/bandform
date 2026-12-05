@@ -37,6 +37,11 @@ public class GenreService {
                 .toList();
     }
 
+    /** Genres that already exist with these names; never creates any. */
+    public List<Genre> findExisting(List<String> genreNames){
+        return genreNames.isEmpty() ? List.of() : genreRepository.findByNameIn(genreNames);
+    }
+
     public List<Genre> getGenresByNameAndAddIfNecessary(List<String> genreNames){
 
         List<Genre> existingGenres = genreRepository.findByNameIn(genreNames);

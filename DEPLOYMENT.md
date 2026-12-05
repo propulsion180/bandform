@@ -101,6 +101,20 @@ location ~ ^/graphql(-ws)?$ {
 Caddy terminates TLS automatically; nginx needs the `Upgrade`/`Connection` headers shown above for
 the `/graphql-ws` WebSocket.
 
+## Upgrading an existing database
+`ddl-auto=update` adds new tables and columns, but it does not change the check constraints
+Hibernate creates for enum columns. When an enum gains a value, widen its constraint by hand
+before deploying.
+
+**Automatic matching by invitation** (adds `EXPIRED` and `CANCELLED` join-request statuses):
+```sql
+ALTER TABLE join_requests DROP CONSTRAINT IF EXISTS join_requests_status_check;
+ALTER TABLE join_requests ADD CONSTRAINT join_requests_status_check
+  CHECK (status IN ('PENDING','ACCEPTED','REJECTED','EXPIRED','CANCELLED'));
+```
+Auto-matched invitations expire after `app.automatch.invite-ttl` (default `PT48H`); the backend
+sweeps for expired ones every `app.automatch.expiry-check` (default `PT1M`).
+
 ## Pre-flight checklist
 - [ ] `SERVER_JWT_SECRET` is ≥ 32 bytes and not the dev value.
 - [ ] Postgres reachable; `SPRING_PROFILES_ACTIVE=prod`.

@@ -2,6 +2,10 @@ enum RequestStatus{
     PENDING
     ACCEPTED
     REJECTED
+    # An auto-matched invitation that wasn't answered in time.
+    EXPIRED
+    # An auto-matched invitation the band withdrew.
+    CANCELLED
 }
 
 enum UserStatus {
@@ -115,6 +119,10 @@ type JoinRequest{
     requestedDate: String
     status: RequestStatus!
     invitedByBand: Boolean!
+    # Sent by automatic band creation or backfill rather than by a person.
+    autoMatched: Boolean!
+    # When an auto-matched invitation lapses (ISO-8601); null if it doesn't expire.
+    expiresAt: String
     proposedRole: String
 }
 
@@ -203,12 +211,77 @@ type Query {
     userJoinRequests(uID: ID!): [JoinRequest!]
     bandJoinRequests(bID: ID!): [JoinRequest!]
     recommendBand(withinCity: Boolean!, withinCountry: Boolean!, sameGenre: Boolean!, locGenreWeight: Int!): [Band!]!
+    # Proposes a lineup for an automatically created band; creates and reserves nothing.
+    previewAutoBand(
+        yourInstrument: String!
+        city: String!
+        region: String
+        country: String!
+        # Empty, or only "any" / "any genre", means any genre.
+        genres: [String!]!
+        # Every instrument the finished band should have; repeats allowed.
+        instruments: [String!]!
+        # 0-10: how strongly to prefer musicians who also play other instruments the band needs.
+        versatilityWeight: Int!
+        maxSearchArea: SearchArea = ANYWHERE
+    ): [ProposedSlot!]!
+    # Available musicians per instrument at each distance. Counts only.
+    autoMatchSupply(city: String!, region: String, country: String!, genres: [String!]!, instruments: [String!]!): [InstrumentSupply!]!
     recommendUser(bp: ID!, withinCity: Boolean!, withinCountry: Boolean!, sameGenre: Boolean!, singleInstrument: Boolean!, locGenreWeight: Int!): [User!]!
     bandMessages(bandId: ID!, limit: Int, before: ID): [Message!]!
     systemMetrics: SystemMetrics!
 }
 
+type ProposedSlot {
+    instrument: String!
+    # Null when nobody suitable is available.
+    first: User
+    # Runners-up to swap in; may repeat across slots of the same instrument.
+    alternatives: [User!]!
+}
+
+type InstrumentSupply {
+    instrument: String!
+    city: Int!
+    # Null when no region was given.
+    region: Int
+    country: Int!
+    anywhere: Int!
+}
+
+input SlotChoiceInput {
+    instrument: String!
+    # The musician to invite; omit to leave the slot as an open position.
+    userId: ID
+}
+
+type AutoBandResult {
+    band: Band!
+    invitationsSent: Int!
+    openPositions: Int!
+    # E.g. "Kai Turner is no longer available, so we invited Theo Walsh instead."
+    substitutions: [String!]!
+    # How long invitees have to reply, e.g. "48 hours".
+    replyWithin: String!
+}
+
 type Mutation {
+    # Creates the band from a reviewed lineup and invites each chosen musician.
+    createAutoBand(
+        yourInstrument: String!
+        yourRole: String
+        name: String!
+        description: String!
+        city: String!
+        region: String
+        country: String!
+        genres: [String!]!
+        instruments: [String!]!
+        versatilityWeight: Int!
+        maxSearchArea: SearchArea = ANYWHERE
+        lineup: [SlotChoiceInput!]!
+    ): AutoBandResult!
+
     createUser(
         name: String!
         email: String!
@@ -326,24 +399,6 @@ type Mutation {
     login(name: String!, password: String!): LoginResult!
     logout: Boolean!
     changePassword(newPassword: String!): Boolean!
-
-    randomizedBandCreator(
-        yourUID: ID!
-        yourInstrument: String!
-        yourRole: String
-        name: String!
-        instruments: [String!]!
-        city: String!
-        region: String
-        country: String!
-        # Empty, or only "any" / "any genre", means any genre.
-        genres: [String!]!
-        description: String!
-        # 0-10: how strongly to prefer musicians who also play other instruments the band needs.
-        versatilityWeight: Int!
-        # Widest area to search; narrower areas are always tried first.
-        maxSearchArea: SearchArea = ANYWHERE
-    ): Band!
 
     sendMessage(bandId: ID!, body: String!): Message!
 

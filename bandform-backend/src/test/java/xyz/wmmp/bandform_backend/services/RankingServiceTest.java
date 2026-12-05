@@ -10,6 +10,7 @@ import xyz.wmmp.bandform_backend.data.Band;
 import xyz.wmmp.bandform_backend.data.BandPosition;
 import xyz.wmmp.bandform_backend.data.Genre;
 import xyz.wmmp.bandform_backend.data.Instrument;
+import xyz.wmmp.bandform_backend.data.SearchArea;
 import xyz.wmmp.bandform_backend.data.User;
 import xyz.wmmp.bandform_backend.repositories.UserRepository;
 
@@ -135,7 +136,7 @@ class RankingServiceTest {
         when(userRepository.findAll(any(Specification.class))).thenReturn(List.of(bassist, guitarist));
 
         List<RankingService.ScoredUser> ranked =
-                rankingService.rankCandidates(band, List.of(guitar), RankingService.SearchArea.ANYWHERE, false, true, 1, 1, null);
+                rankingService.rankCandidates(band, List.of(guitar), SearchArea.ANYWHERE, false, true, 1, 1, null);
 
         assertThat(ranked).extracting(RankingService.ScoredUser::user).containsExactly(guitarist, bassist);
         assertThat(ranked.get(0).score()).isCloseTo(80.0, within(1e-9));
@@ -190,7 +191,7 @@ class RankingServiceTest {
 
         // sameGenre=true would normally require a shared genre; with no band genres it can't exclude anyone.
         List<RankingService.ScoredUser> ranked =
-                rankingService.rankCandidates(band, List.of(guitar), RankingService.SearchArea.ANYWHERE, true, true, 1, 1, null);
+                rankingService.rankCandidates(band, List.of(guitar), SearchArea.ANYWHERE, true, true, 1, 1, null);
 
         assertThat(ranked).extracting(RankingService.ScoredUser::user).containsExactly(jazz);
     }

@@ -301,43 +301,42 @@ export const ISSUE_WS_TICKET = graphql(`
   }
 `);
 
-export const CREATE_RANDOMIZED_BAND = graphql(`
-  mutation CreateRandomizedBand(
-    $yourUID: ID!
+export const CREATE_AUTO_BAND = graphql(`
+  mutation CreateAutoBand(
     $yourInstrument: String!
     $yourRole: String
     $name: String!
-    $instruments: [String!]!
+    $description: String!
     $city: String!
     $region: String
     $country: String!
     $genres: [String!]!
-    $description: String!
+    $instruments: [String!]!
     $versatilityWeight: Int!
     $maxSearchArea: SearchArea
+    $lineup: [SlotChoiceInput!]!
   ) {
-    randomizedBandCreator(
-      yourUID: $yourUID
+    createAutoBand(
       yourInstrument: $yourInstrument
       yourRole: $yourRole
       name: $name
-      instruments: $instruments
+      description: $description
       city: $city
       region: $region
       country: $country
       genres: $genres
-      description: $description
+      instruments: $instruments
       versatilityWeight: $versatilityWeight
       maxSearchArea: $maxSearchArea
+      lineup: $lineup
     ) {
-      id
-      name
-      members {
+      band {
         id
       }
-      openPositions {
-        id
-      }
+      invitationsSent
+      openPositions
+      substitutions
+      replyWithin
     }
   }
 `);

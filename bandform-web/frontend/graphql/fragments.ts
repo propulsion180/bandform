@@ -66,6 +66,8 @@ export const BandJoinRequestFields = graphql(`
     message
     requestedDate
     invitedByBand
+    autoMatched
+    expiresAt
     proposedRole
     user {
       id
@@ -88,6 +90,7 @@ export const UserCardFields = graphql(`
     id
     name
     city
+    region
     country
     instruments {
       name

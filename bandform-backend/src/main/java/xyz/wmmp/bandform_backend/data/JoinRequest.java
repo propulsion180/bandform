@@ -1,5 +1,8 @@
 package xyz.wmmp.bandform_backend.data;
 
+import org.hibernate.annotations.ColumnDefault;
+import java.time.Instant;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -59,4 +62,13 @@ public class JoinRequest {
 
     @Size(max = 100)
     private String proposedRole;
+
+    // Sent by automatic band creation or backfill rather than by a person.
+    // Auto-matched invitations expire, and declining one invites the next musician.
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean autoMatched = false;
+
+    // When an auto-matched invitation lapses; null for invitations that don't expire.
+    private Instant expiresAt;
 }
