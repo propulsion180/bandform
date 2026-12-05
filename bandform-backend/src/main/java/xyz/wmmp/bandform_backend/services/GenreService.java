@@ -22,6 +22,21 @@ public class GenreService {
         this.genreRepository = genreRepository;
     }
 
+    /**
+     * Drops "any" / "any genre" (any case, any spacing). A band with no genres
+     * left accepts every genre when matching musicians.
+     */
+    public static List<String> withoutWildcards(List<String> genreNames){
+        if (genreNames == null) return List.of();
+        return genreNames.stream()
+                .filter(g -> g != null && !g.isBlank())
+                .filter(g -> {
+                    String n = g.trim().toLowerCase().replaceAll("\\s+", " ");
+                    return !n.equals("any") && !n.equals("any genre") && !n.equals("any genres");
+                })
+                .toList();
+    }
+
     public List<Genre> getGenresByNameAndAddIfNecessary(List<String> genreNames){
 
         List<Genre> existingGenres = genreRepository.findByNameIn(genreNames);

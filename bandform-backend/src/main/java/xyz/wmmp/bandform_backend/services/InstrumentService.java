@@ -9,6 +9,9 @@ import xyz.wmmp.bandform_backend.repositories.InstrumentRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -23,13 +26,20 @@ public class InstrumentService {
             this.instrumentRepository = instrumentRepository;
         }
 
+        /**
+         * Looks up instruments by name, creating any that don't exist yet. The
+         * result lines up with {@code instrumentNames}: same order, and a name
+         * listed twice (e.g. a band needing two guitarists) appears twice.
+         */
         public List<Instrument> getInstrumentsByNameAndAddIfNecessary(List<String> instrumentNames){
 
-                List<Instrument> existingInstruments = instrumentRepository.findByNameIn(instrumentNames);
-                Set<String> existingInstrumentNames = existingInstruments.stream().map(Instrument::getName).collect(Collectors.toSet());
-                List<String> missingInstrumentNames = instrumentNames.stream().filter(n -> !existingInstrumentNames.contains(n)).collect(Collectors.toList());
+                Map<String, Instrument> byName = new HashMap<>();
+                for (Instrument i : instrumentRepository.findByNameIn(instrumentNames)) {
+                        byName.putIfAbsent(i.getName(), i);
+                }
 
-                List<Instrument> newInstrument = missingInstrumentNames.stream()
+                List<Instrument> newInstruments = new LinkedHashSet<>(instrumentNames).stream()
+                        .filter(n -> !byName.containsKey(n))
                         .map(n -> {
                                 Instrument i = new Instrument();
                                 i.setName(n);
@@ -37,14 +47,11 @@ public class InstrumentService {
                         })
                         .collect(Collectors.toList());
 
-                if(!newInstrument.isEmpty()){
-                        log.info(newInstrument.size() + " new instruments were added to the database.");
-                        instrumentRepository.saveAll(newInstrument);
+                if(!newInstruments.isEmpty()){
+                        log.info(newInstruments.size() + " new instruments were added to the database.");
+                        instrumentRepository.saveAll(newInstruments).forEach(i -> byName.put(i.getName(), i));
                 }
 
-                List<Instrument> allI = new ArrayList<>(existingInstruments);
-                allI.addAll(newInstrument);
-
-                return allI;
+                return new ArrayList<>(instrumentNames.stream().map(byName::get).toList());
         }
 }

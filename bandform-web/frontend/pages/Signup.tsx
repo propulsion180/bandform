@@ -3,6 +3,7 @@ import { useMutation } from "@apollo/client/react";
 import { useNavigate } from "react-router-dom";
 import { SIGNUP } from "../graphql/mutations";
 import TagInput from "../components/TagInput";
+import AddressFields, { Address, EMPTY_ADDRESS } from "../components/AddressFields";
 import { NOT_IN_BAND_STATUS_OPTIONS } from "../constants/userStatus";
 import { isStrongPassword, isValidEmail, PASSWORD_RULE, FIELD_MAX } from "../constants/validation";
 import { UserStatus } from "../gql/graphql";
@@ -14,8 +15,7 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [email, setEmail] = useState("");
   const [age, setAge] = useState<number>(18);
-  const [city, setCity] = useState<string>("");
-  const [country, setCountry] = useState<string>("");
+  const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
   const [description, setDescription] = useState<string>("");
   const [genres, setGenres] = useState<string[]>([]);
   const [instruments, setInstruments] = useState<string[]>([]);
@@ -47,8 +47,7 @@ export default function Signup() {
           plainPassword,
           email,
           age,
-          city,
-          country,
+          ...address,
           description,
           genres,
           instruments,
@@ -131,30 +130,7 @@ export default function Signup() {
             required
           />
         </div>
-        <div>
-          <label htmlFor="city">City</label>
-          <input
-            className="form-input"
-            type="text"
-            id="city"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            maxLength={FIELD_MAX.city}
-            required
-          />
-        </div>
-        <div>
-          <label htmlFor="country">Country</label>
-          <input
-            className="form-input"
-            type="text"
-            id="country"
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            maxLength={FIELD_MAX.country}
-            required
-          />
-        </div>
+        <AddressFields value={address} onChange={setAddress} idPrefix="signup" />
         <div>
           <label htmlFor="description">Description</label>
           <input

@@ -19,14 +19,16 @@ public class BandMemberService {
     private final BandRepository bandRepository;
     private final InstrumentService instrumentService;
     private final BandService bandService;
+    private final MatchingPool matchingPool;
 
     @Autowired
-    public BandMemberService(BandMemberRepository bandMemberRepository, UserRepository userRepository, BandRepository bandRepository, InstrumentService instrumentService, BandService bandService){
+    public BandMemberService(BandMemberRepository bandMemberRepository, UserRepository userRepository, BandRepository bandRepository, InstrumentService instrumentService, BandService bandService, MatchingPool matchingPool){
         this.bandMemberRepository = bandMemberRepository;
         this.userRepository = userRepository;
         this.bandRepository = bandRepository;
         this.instrumentService = instrumentService;
         this.bandService = bandService;
+        this.matchingPool = matchingPool;
     }
 
     public List<BandMember> membersInBand(Long bandId){
@@ -38,6 +40,8 @@ public class BandMemberService {
     }
 
     public BandMember createBandMember(Band band, User user, List<Instrument> instruments, String role){
+        matchingPool.markJoined(user);
+
         BandMember bm = new BandMember();
         bm.setUser(user);
         bm.setBand(band);
@@ -54,7 +58,7 @@ public class BandMemberService {
     public BandMember createBandMember(Long bandId, Long userId, List<String> instrumentNames, String role){
         BandMember bm = new BandMember();
         User u = userRepository.findById(userId).orElse(null);
-        u.setStatus(UserStatus.BAND);
+        matchingPool.markJoined(u);
         bm.setUser(u);
         Band b = bandService.getBandById(bandId);
         bm.setBand(b);
@@ -77,6 +81,9 @@ public class BandMemberService {
         toUpdate.remove(bm);
         bandService.updateBand(b.getId(), null, null, null, null, null, toUpdate, null, null);
         bandMemberRepository.deleteById(memberId);
+        if (bm.getUser() != null) {
+            matchingPool.returnIfBandless(bm.getUser());
+        }
         return memberId;
     }
 

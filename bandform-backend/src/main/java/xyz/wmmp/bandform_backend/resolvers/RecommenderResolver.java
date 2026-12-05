@@ -75,7 +75,10 @@ public class RecommenderResolver {
             });
         }
 
-        List<Band> potBands = bandRepository.findAll(spec);
+        // Never recommend a band the user already owns or plays in.
+        List<Band> potBands = bandRepository.findAll(spec).stream()
+                .filter(b -> !isOwnBand(b, uid))
+                .toList();
 
         Map<Band, Double> bandsToScore = potBands.stream().collect(Collectors.toMap(b -> b, b -> 0.0));
 
@@ -111,6 +114,11 @@ public class RecommenderResolver {
         }
 
         return bandsToScore.entrySet().stream().sorted(Map.Entry.<Band, Double>comparingByValue().reversed()).map(Map.Entry::getKey).toList();
+    }
+
+    static boolean isOwnBand(Band b, Long uid) {
+        if (b.getOwner() != null && uid.equals(b.getOwner().getId())) return true;
+        return b.getMembers().stream().anyMatch(m -> m.getUser() != null && uid.equals(m.getUser().getId()));
     }
 
     @PreAuthorize("isAuthenticated()")

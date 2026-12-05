@@ -23,7 +23,10 @@ export const SIGNUP = graphql(`
     $plainPassword: String!
     $age: Int!
     $city: String!
+    $region: String
     $country: String!
+    $addressLine: String
+    $postcode: String
     $description: String!
     $genres: [String!]!
     $instruments: [String!]!
@@ -35,7 +38,10 @@ export const SIGNUP = graphql(`
       plainPassword: $plainPassword
       age: $age
       city: $city
+      region: $region
       country: $country
+      addressLine: $addressLine
+      postcode: $postcode
       description: $description
       genres: $genres
       instruments: $instruments
@@ -54,7 +60,10 @@ export const UPDATE_USER = graphql(`
     $email: String
     $age: Int
     $city: String
+    $region: String
     $country: String
+    $addressLine: String
+    $postcode: String
     $description: String
     $status: UserStatus
     $genres: [String!]
@@ -66,7 +75,10 @@ export const UPDATE_USER = graphql(`
       email: $email
       age: $age
       city: $city
+      region: $region
       country: $country
+      addressLine: $addressLine
+      postcode: $postcode
       description: $description
       status: $status
       genres: $genres
@@ -104,6 +116,7 @@ export const CREATE_BAND = graphql(`
     $name: String!
     $description: String!
     $city: String!
+    $region: String
     $country: String!
     $genres: [String!]!
   ) {
@@ -111,6 +124,7 @@ export const CREATE_BAND = graphql(`
       name: $name
       description: $description
       city: $city
+      region: $region
       country: $country
       genres: $genres
     ) {
@@ -125,6 +139,7 @@ export const UPDATE_BAND = graphql(`
     $name: String
     $description: String
     $city: String
+    $region: String
     $country: String
     $genres: [String!]
   ) {
@@ -133,6 +148,7 @@ export const UPDATE_BAND = graphql(`
       name: $name
       description: $description
       city: $city
+      region: $region
       country: $country
       genres: $genres
     )
@@ -293,10 +309,12 @@ export const CREATE_RANDOMIZED_BAND = graphql(`
     $name: String!
     $instruments: [String!]!
     $city: String!
+    $region: String
     $country: String!
     $genres: [String!]!
     $description: String!
-    $instrumentSearchDepth: Int!
+    $versatilityWeight: Int!
+    $maxSearchArea: SearchArea
   ) {
     randomizedBandCreator(
       yourUID: $yourUID
@@ -305,10 +323,12 @@ export const CREATE_RANDOMIZED_BAND = graphql(`
       name: $name
       instruments: $instruments
       city: $city
+      region: $region
       country: $country
       genres: $genres
       description: $description
-      instrumentSearchDepth: $instrumentSearchDepth
+      versatilityWeight: $versatilityWeight
+      maxSearchArea: $maxSearchArea
     ) {
       id
       name

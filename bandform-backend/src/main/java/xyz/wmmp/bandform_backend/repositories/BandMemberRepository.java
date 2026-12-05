@@ -22,6 +22,8 @@ public interface BandMemberRepository extends JpaRepository<BandMember, Long>{
     Optional<List<BandMember>> findByUserId(Long user_id);
 
     Optional<BandMember> findByBandIdAndUserId(Long band_id, Long user_id);
+
+    boolean existsByUserId(Long userId);
 }
 
 //@Repository

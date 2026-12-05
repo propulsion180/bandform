@@ -3,6 +3,7 @@ import { useMutation } from "@apollo/client/react";
 import { CHANGE_PASSWORD, UPDATE_USER } from "../graphql/mutations";
 import { useAuth } from "../auth/AuthContext";
 import TagInput from "../components/TagInput";
+import AddressFields, { Address, addressOf } from "../components/AddressFields";
 import { useNavigate } from "react-router-dom";
 import { NOT_IN_BAND_STATUS_OPTIONS, IN_BAND_STATUS_OPTIONS } from "../constants/userStatus";
 import { isStrongPassword, isValidEmail, PASSWORD_RULE, FIELD_MAX } from "../constants/validation";
@@ -13,8 +14,7 @@ export default function Profile() {
   const navigate = useNavigate();
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
-  const [city, setCity] = useState(user?.city ?? "");
-  const [country, setCountry] = useState(user?.country ?? "");
+  const [address, setAddress] = useState<Address>(addressOf(user));
   const [description, setDescription] = useState(user?.description ?? "");
   const [status, setStatus] = useState<UserStatus>(user?.status ?? "NOBANDSEL");
   const [genres, setGenres] = useState<string[]>((user?.genres.map((g) => g?.name).filter(Boolean) as string[]) ?? []);
@@ -42,9 +42,9 @@ export default function Profile() {
     }
     try {
       await updateUser({
-        variables: { id: user.id, name, email, city, country, description, status, genres, instruments },
+        variables: { id: user.id, name, email, ...address, description, status, genres, instruments },
       });
-      setUser({ ...user, name, email, city, country, description, status });
+      setUser({ ...user, name, email, ...address, description, status });
       setSaved(true);
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Could not save changes.");
@@ -96,26 +96,7 @@ export default function Profile() {
             required
           />
         </div>
-        <div>
-          <label>City</label>
-          <input
-            className="form-input"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            maxLength={FIELD_MAX.city}
-            required
-          />
-        </div>
-        <div>
-          <label>Country</label>
-          <input
-            className="form-input"
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            maxLength={FIELD_MAX.country}
-            required
-          />
-        </div>
+        <AddressFields value={address} onChange={setAddress} idPrefix="profile" />
         <div>
           <label>Description</label>
           <input

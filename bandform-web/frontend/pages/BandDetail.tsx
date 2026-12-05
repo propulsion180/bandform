@@ -11,10 +11,13 @@ import {
   REJECT_JOIN_REQUEST,
 } from "../graphql/mutations";
 import { useAuth } from "../auth/AuthContext";
+import { friendlyError } from "../graphql/errors";
 import { useOpenPath } from "../windows/useOpenPath";
 import { useWindowManager } from "../windows/WindowManagerContext";
 import BandChat from "../components/BandChat";
 import { FIELD_MAX } from "../constants/validation";
+import { formatLocation } from "../constants/location";
+import GenreChips from "../components/GenreChips";
 
 const statusBadgeClass: Record<string, string> = {
   PENDING: "badge-warning",
@@ -26,7 +29,7 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
   const client = useApolloClient();
   const openPath = useOpenPath();
   const { closeWindow } = useWindowManager();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, refreshUser } = useAuth();
   const [tab, setTab] = useState<"overview" | "chat" | "manage">("overview");
   const [joinPositionId, setJoinPositionId] = useState<string | null>(null);
   const [joinMessage, setJoinMessage] = useState("");
@@ -37,6 +40,8 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
   const [inviteRole, setInviteRole] = useState("");
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [bandRole, setBandRole] = useState("");
+  // Which inline form (e.g. "join:<positionId>") last failed, and why.
+  const [formError, setFormError] = useState<{ form: string; message: string } | null>(null);
 
   const { data, loading, refetch } = useQuery(GET_BAND, {
     variables: { id: id ?? "" },
@@ -92,63 +97,86 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
     loadJoinRequests({ variables: { bID: id } });
   };
 
-  const handleJoinRequest = async (positionId: string) => {
-    if (!user) return;
-    await createJoinRequest({
-      variables: {
-        uID: user.id,
-        bID: band.id,
-        bpId: positionId,
-        interestedInstruments: myInstruments,
-        message: joinMessage,
-      },
-      refetchQueries: [{ query: GET_USER_JOIN_REQUESTS, variables: { uID: user.id } }],
-    });
-    setJoinPositionId(null);
-    setJoinMessage("");
-    refetch();
+  /** Runs a form action, showing a failure inline next to that form instead of losing it. */
+  const attempt = async (form: string, fallback: string, action: () => Promise<void>) => {
+    setFormError(null);
+    try {
+      await action();
+    } catch (error) {
+      setFormError({ form, message: friendlyError(error, fallback) });
+    }
   };
+
+  const errorFor = (form: string) =>
+    formError?.form === form ? (
+      <p className="error-text" role="alert">
+        {formError.message}
+      </p>
+    ) : null;
+
+  const handleJoinRequest = (positionId: string) =>
+    attempt(`join:${positionId}`, "Couldn't send your request. Please try again.", async () => {
+      if (!user) return;
+      await createJoinRequest({
+        variables: {
+          uID: user.id,
+          bID: band.id,
+          bpId: positionId,
+          interestedInstruments: myInstruments,
+          message: joinMessage,
+        },
+        refetchQueries: [{ query: GET_USER_JOIN_REQUESTS, variables: { uID: user.id } }],
+      });
+      setJoinPositionId(null);
+      setJoinMessage("");
+      refetch();
+    });
 
   const handleLeaveBand = async () => {
     if (!myMembership) return;
     await deleteBandMember({ variables: { bmID: myMembership.id } });
+    await refreshUser();
     closeWindow(`band-detail:${id}`);
     openPath("/discover");
   };
 
-  const handleCreatePosition = async (e: React.FormEvent) => {
+  const handleCreatePosition = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPositionInstrument.trim()) return;
-    await createBandPosition({
-      variables: {
-        bandId: band.id,
-        instrumentName: newPositionInstrument,
-        description: newPositionDescription,
-      },
+    return attempt("position", "Couldn't add the position. Please try again.", async () => {
+      if (!newPositionInstrument.trim()) return;
+      await createBandPosition({
+        variables: {
+          bandId: band.id,
+          instrumentName: newPositionInstrument,
+          description: newPositionDescription,
+        },
+      });
+      setNewPositionInstrument("");
+      setNewPositionDescription("");
+      refetch();
     });
-    setNewPositionInstrument("");
-    setNewPositionDescription("");
-    refetch();
   };
 
-  const handleInvite = async (positionId: string, candidateId: string) => {
-    if (!inviteRole.trim()) return;
-    await inviteToBand({
-      variables: { bID: band.id, bpId: positionId, uID: candidateId, proposedRole: inviteRole },
+  const handleInvite = (positionId: string, candidateId: string) =>
+    attempt(`invite:${candidateId}`, "Couldn't send the invitation. Please try again.", async () => {
+      if (!inviteRole.trim()) return;
+      await inviteToBand({
+        variables: { bID: band.id, bpId: positionId, uID: candidateId, proposedRole: inviteRole },
+      });
+      setInvitingCandidateId(null);
+      setInviteRole("");
+      refetchJoinRequests();
     });
-    setInvitingCandidateId(null);
-    setInviteRole("");
-    refetchJoinRequests();
-  };
 
-  const handleAccept = async (requestId: string) => {
-    if (!bandRole.trim()) return;
-    await acceptJoinRequest({ variables: { id: requestId, bandRole } });
-    setAcceptingId(null);
-    setBandRole("");
-    refetch();
-    refetchJoinRequests();
-  };
+  const handleAccept = (requestId: string) =>
+    attempt(`accept:${requestId}`, "Couldn't accept the request. Please try again.", async () => {
+      if (!bandRole.trim()) return;
+      await acceptJoinRequest({ variables: { id: requestId, bandRole } });
+      setAcceptingId(null);
+      setBandRole("");
+      refetch();
+      refetchJoinRequests();
+    });
 
   const handleReject = async (requestId: string) => {
     await rejectJoinRequest({ variables: { id: requestId } });
@@ -164,11 +192,11 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
     <div className="page">
       <h2>{band.name}</h2>
       <p>
-        {band.city}, {band.country}
+        {formatLocation(band)}
         {band.owner && <span className="badge badge-muted" style={{ marginLeft: "var(--space-2)" }}>Owned by {band.owner.name}</span>}
       </p>
       <div className="chip-row">
-        {band.genres.map((g) => g && <span key={g.name} className="chip">{g.name}</span>)}
+        <GenreChips genres={band.genres} />
       </div>
       <p>{band.description}</p>
 
@@ -235,8 +263,18 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
               <div key={position!.id} className="card" style={{ marginBottom: "var(--space-2)" }}>
                 <strong>{position!.instrument.name}</strong>
                 <p>{position!.description}</p>
-                {isMember ? (
-                  <span className="badge badge-muted">You're already in this band</span>
+                {isOwner ? (
+                  <a
+                    className="small-button secondary"
+                    onClick={() => {
+                      handleOpenManage();
+                      setFindMembersFor(position!.id);
+                    }}
+                  >
+                    Find members
+                  </a>
+                ) : isMember ? (
+                  <span className="badge badge-muted">Recruiting</span>
                 ) : joinPositionId === position!.id ? (
                   <div>
                     <textarea
@@ -246,6 +284,7 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
                       onChange={(e) => setJoinMessage(e.target.value)}
                       maxLength={FIELD_MAX.message}
                     />
+                    {errorFor(`join:${position!.id}`)}
                     <div className="navButtonContainer">
                       <a
                         className="small-button"
@@ -253,7 +292,13 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
                       >
                         {joining ? "Sending..." : "Send request"}
                       </a>
-                      <a className="small-button secondary" onClick={() => setJoinPositionId(null)}>
+                      <a
+                        className="small-button secondary"
+                        onClick={() => {
+                          setJoinPositionId(null);
+                          setFormError(null);
+                        }}
+                      >
                         Cancel
                       </a>
                     </div>
@@ -293,12 +338,18 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
               {findMembersFor === position!.id && (
                 <div>
                   {recommendedLoading && <p className="empty-state">Searching...</p>}
+                  {!recommendedLoading && recommendedData?.recommendUser.length === 0 && (
+                    <p className="empty-state">
+                      No matching musicians in your country yet. Try again later, or check the band's genres.
+                    </p>
+                  )}
                   {recommendedData?.recommendUser.map((candidate) => (
                     <div key={candidate.id} className="card" style={{ marginTop: "var(--space-2)" }}>
                       <strong>{candidate.name}</strong> -- {candidate.city}, {candidate.country}
                       <div className="chip-row">
                         {candidate.instruments.map((i) => i && <span key={i.name} className="chip">{i.name}</span>)}
                       </div>
+                      {invitingCandidateId === candidate.id && errorFor(`invite:${candidate.id}`)}
                       {invitingCandidateId === candidate.id ? (
                         <div className="navButtonContainer">
                           <input
@@ -311,7 +362,13 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
                           <a className="small-button" onClick={() => handleInvite(position!.id, candidate.id)}>
                             {inviting ? "Sending..." : "Send invitation"}
                           </a>
-                          <a className="small-button secondary" onClick={() => setInvitingCandidateId(null)}>
+                          <a
+                            className="small-button secondary"
+                            onClick={() => {
+                              setInvitingCandidateId(null);
+                              setFormError(null);
+                            }}
+                          >
                             Cancel
                           </a>
                         </div>
@@ -347,6 +404,7 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
               onChange={(e) => setNewPositionDescription(e.target.value)}
               maxLength={FIELD_MAX.positionDescription}
             />
+            {errorFor("position")}
             <button type="submit" className="small-button">
               Add position
             </button>
@@ -380,6 +438,7 @@ export default function BandDetail({ bandId: id }: { bandId: string }) {
                 )}
                 {request.status === "PENDING" && !request.invitedByBand && (
                   <>
+                    {acceptingId === requestId && errorFor(`accept:${requestId}`)}
                     {acceptingId === requestId ? (
                       <div className="navButtonContainer">
                         <input

@@ -50,13 +50,16 @@ public class UserResolver{
             @Argument String plainPassword,
             @Argument Integer age,
             @Argument String city,
+            @Argument String region,
             @Argument String country,
+            @Argument String addressLine,
+            @Argument String postcode,
             @Argument String description,
             @Argument List<String> genres,
             @Argument List<String> instruments,
             @Argument UserStatus status
     ){
-        return userService.createUser(name, email, plainPassword, age, city, country, description, genres, instruments, status);
+        return userService.createUser(name, email, plainPassword, age, city, region, country, addressLine, postcode, description, genres, instruments, status);
     }
 
 
@@ -68,13 +71,16 @@ public class UserResolver{
             @Argument String email,
             @Argument Integer age,
             @Argument String city,
+            @Argument String region,
             @Argument String country,
+            @Argument String addressLine,
+            @Argument String postcode,
             @Argument String description,
             @Argument UserStatus status,
             @Argument List<String> genres,
             @Argument List<String> instruments
     ){
-        return userService.updateUser(id, name, email, age, city, country, description, status, genres, instruments, null, null);
+        return userService.updateUser(id, name, email, age, city, region, country, addressLine, postcode, description, status, genres, instruments, null, null);
     }
 
     @PreAuthorize("isAuthenticated() and (hasAnyRole('ADMIN', 'OWNER') or #id.toString() == authentication.principal)")

@@ -2,6 +2,7 @@ import React from "react";
 import { Rnd } from "react-rnd";
 import { useWindowLayout } from "./useWindowLayout";
 import { useWindowManager, Z_BASE } from "./WindowManagerContext";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 const MINIMIZED_HEIGHT = 40;
 
@@ -111,7 +112,11 @@ export default function WindowFrame({
           )}
         </div>
       </div>
-      {!minimized && <div className="window-body">{children}</div>}
+      {!minimized && (
+        <div className="window-body">
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </div>
+      )}
     </Rnd>
   );
 }

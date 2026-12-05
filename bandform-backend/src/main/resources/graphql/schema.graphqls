@@ -12,6 +12,14 @@ enum UserStatus {
     BANDSEL
 }
 
+# How far from a band to look for musicians, narrowest first.
+enum SearchArea {
+    CITY
+    REGION
+    COUNTRY
+    ANYWHERE
+}
+
 enum UserType{
     OWNER
     ADMIN
@@ -39,7 +47,13 @@ type User{
     email: String
     age: Int!
     city: String!
+    # State, province or county. Optional; used for region-level matching.
+    region: String
     country: String!
+    # Street address and postcode: only resolved for the user themselves or a
+    # global admin/owner (see UserFieldResolver); null for everyone else.
+    addressLine: String
+    postcode: String
     description: String!
     role: UserType!
     status: UserStatus!
@@ -72,7 +86,9 @@ type Band {
     name: String!
     description: String
     city: String
+    region: String
     country: String
+    # Empty means the band accepts any genre.
     genres: [Genre]!
     members: [BandMember]!
     openPositions: [BandPosition]!
@@ -199,7 +215,10 @@ type Mutation {
         plainPassword: String!
         age: Int!
         city: String!
+        region: String
         country: String!
+        addressLine: String
+        postcode: String
         description: String!
         genres: [String!]!
         instruments: [String!]!
@@ -212,7 +231,11 @@ type Mutation {
         email: String
         age: Int
         city: String
+        # For region, addressLine and postcode: omit to keep, "" to clear.
+        region: String
         country: String
+        addressLine: String
+        postcode: String
         description: String
         status: UserStatus
         genres: [String!]
@@ -231,7 +254,9 @@ type Mutation {
         name: String!
         description: String!
         city: String!
+        region: String
         country: String!
+        # Empty, or only "any" / "any genre", means any genre.
         genres: [String!]!
     ): Band!
 
@@ -240,6 +265,7 @@ type Mutation {
         name: String
         description: String
         city: String
+        region: String
         country: String
         genres: [String!]
     ): ID
@@ -308,10 +334,15 @@ type Mutation {
         name: String!
         instruments: [String!]!
         city: String!
+        region: String
         country: String!
+        # Empty, or only "any" / "any genre", means any genre.
         genres: [String!]!
         description: String!
-        instrumentSearchDepth: Int!
+        # 0-10: how strongly to prefer musicians who also play other instruments the band needs.
+        versatilityWeight: Int!
+        # Widest area to search; narrower areas are always tried first.
+        maxSearchArea: SearchArea = ANYWHERE
     ): Band!
 
     sendMessage(bandId: ID!, body: String!): Message!

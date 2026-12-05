@@ -5,6 +5,7 @@ export const BandCardFields = graphql(`
     id
     name
     city
+    region
     country
     genres {
       name
@@ -22,6 +23,7 @@ export const BandDetailFields = graphql(`
     name
     description
     city
+    region
     country
     owner {
       id
@@ -115,7 +117,10 @@ export const MeFields = graphql(`
     email
     age
     city
+    region
     country
+    addressLine
+    postcode
     description
     role
     status

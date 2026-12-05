@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { GET_BAND_JOIN_REQUESTS, GET_USER_JOIN_REQUESTS } from "../graphql/queries";
 import { ACCEPT_JOIN_REQUEST, REJECT_JOIN_REQUEST } from "../graphql/mutations";
 import { useAuth } from "../auth/AuthContext";
+import { friendlyError } from "../graphql/errors";
 import { useOpenBandWindow } from "../windows/WindowManagerContext";
 
 const statusBadgeClass: Record<string, string> = {
@@ -16,6 +17,7 @@ function ReceivedForBand({ bandId, bandName }: { bandId: string; bandName: strin
   const { data, refetch } = useQuery(GET_BAND_JOIN_REQUESTS, { variables: { bID: bandId } });
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [bandRole, setBandRole] = useState("");
+  const [acceptError, setAcceptError] = useState<string | null>(null);
   const [acceptJoinRequest] = useMutation(ACCEPT_JOIN_REQUEST);
   const [rejectJoinRequest] = useMutation(REJECT_JOIN_REQUEST);
 
@@ -31,6 +33,11 @@ function ReceivedForBand({ bandId, bandName }: { bandId: string; bandName: strin
             <strong>{request.user.name}</strong>{" "}
             <span className={`badge ${statusBadgeClass[request.status]}`}>{request.status}</span>
             <p>{request.message}</p>
+            {acceptingId === request.id && acceptError && (
+              <p className="error-text" role="alert">
+                {acceptError}
+              </p>
+            )}
             {acceptingId === request.id ? (
               <div className="navButtonContainer">
                 <input
@@ -43,10 +50,15 @@ function ReceivedForBand({ bandId, bandName }: { bandId: string; bandName: strin
                   className="small-button"
                   onClick={async () => {
                     if (!bandRole.trim()) return;
-                    await acceptJoinRequest({ variables: { id: request.id, bandRole } });
-                    setAcceptingId(null);
-                    setBandRole("");
-                    refetch();
+                    setAcceptError(null);
+                    try {
+                      await acceptJoinRequest({ variables: { id: request.id, bandRole } });
+                      setAcceptingId(null);
+                      setBandRole("");
+                      refetch();
+                    } catch (error) {
+                      setAcceptError(friendlyError(error, "Couldn't accept the request. Please try again."));
+                    }
                   }}
                 >
                   Confirm
@@ -76,7 +88,7 @@ function ReceivedForBand({ bandId, bandName }: { bandId: string; bandName: strin
 }
 
 export default function Requests() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const openBand = useOpenBandWindow();
   const [tab, setTab] = useState<"requests" | "invitations" | "managing">("requests");
 
@@ -153,6 +165,7 @@ export default function Requests() {
                       className="small-button"
                       onClick={async () => {
                         await acceptJoinRequest({ variables: { id: request.id } });
+                        await refreshUser();
                       }}
                     >
                       Accept

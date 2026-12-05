@@ -1,6 +1,7 @@
 import React from "react";
-import { Routes, Route, useParams } from "react-router-dom";
+import { Routes, Route, useLocation, useParams } from "react-router-dom";
 import Header from "../components/Header";
+import ErrorBoundary from "../components/ErrorBoundary";
 import ProtectedRoute from "../auth/ProtectedRoute";
 import Home from "./Home";
 import Discover from "./Discover";
@@ -21,9 +22,12 @@ function BandDetailRoute() {
 // same shape the app had before the windowed desktop existed. Desktop.tsx
 // replaces this entirely at desktop widths.
 export default function MobileApp() {
+  const location = useLocation();
   return (
     <>
       <Header />
+      {/* Keyed by path so navigating away from a crashed page clears the error. */}
+      <ErrorBoundary key={location.pathname}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route element={<ProtectedRoute />}>
@@ -38,6 +42,7 @@ export default function MobileApp() {
           <Route path="/monitoring" element={<Monitoring />} />
         </Route>
       </Routes>
+      </ErrorBoundary>
     </>
   );
 }

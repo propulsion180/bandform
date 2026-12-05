@@ -5,6 +5,8 @@ import { useAuth } from "../auth/AuthContext";
 import { GET_RECOMMENDED_BANDS, GET_USER_JOIN_REQUESTS } from "../graphql/queries";
 import { useOpenBandWindow } from "../windows/WindowManagerContext";
 import { useOpenPath } from "../windows/useOpenPath";
+import { formatLocation } from "../constants/location";
+import GenreChips from "../components/GenreChips";
 
 export function YourBandsWidget() {
   const { user } = useAuth();
@@ -54,10 +56,10 @@ export function RecommendedBandsWidget() {
           <Link key={band.id} to={`/band/${band.id}`} className="card card-link" onClick={() => openBand(band.id)}>
             <strong>{band.name}</strong>
             <p>
-              {band.city}, {band.country}
+              {formatLocation(band)}
             </p>
             <div className="chip-row">
-              {band.genres.map((g) => g && <span key={g.name} className="chip">{g.name}</span>)}
+              <GenreChips genres={band.genres} />
             </div>
           </Link>
         ))}

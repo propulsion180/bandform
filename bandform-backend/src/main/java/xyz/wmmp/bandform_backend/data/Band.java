@@ -42,6 +42,9 @@ public class Band{
     @Size(max = 100)
     private String country;
 
+    @Size(max = 100)
+    private String region;
+
     @ManyToMany
     @JoinTable(
             name = "band_genres",
